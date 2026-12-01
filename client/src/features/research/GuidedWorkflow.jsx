@@ -12,6 +12,8 @@ const PHASES = [
 export function GuidedWorkflow({
   experiment,
   research,
+  measurementNotice = null,
+  reportError = '',
   onPhaseChange,
   onSelectHypothesis,
   onRecordMeasurement,
@@ -29,6 +31,7 @@ export function GuidedWorkflow({
     PHASES.findIndex((p) => p.id === research.phase)
   );
   const hasHypothesis = Boolean(research.hypothesisId && research.hypothesisReasoning.trim().length >= 8);
+  const hasAtLeastOneMeasurement = research.measurements.length >= 1;
   const hasMeasurements = research.measurements.length >= 2;
   const hasConclusion = research.conclusion.trim().length >= 15;
 
@@ -189,6 +192,14 @@ export function GuidedWorkflow({
                 </button>
               </div>
             </div>
+            {measurementNotice ? (
+              <div
+                role="status"
+                className={`alert ${measurementNotice.type === 'warning' ? 'alert--warning' : 'alert--info'}`}
+              >
+                {measurementNotice.text}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -279,6 +290,29 @@ export function GuidedWorkflow({
               />
             </div>
 
+            {!hasAtLeastOneMeasurement ? (
+              <div role="alert" className="alert alert--warning" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div>
+                  <strong>Для сохранения отчёта нужен хотя бы один замер.</strong> Похоже, таблица измерений пуста —
+                  добавьте минимум одно наблюдение с экспериментального стенда.
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <button type="button" className="btn btn--blue btn--sm" onClick={onRecordMeasurement}>
+                    Зафиксировать текущий замер
+                  </button>
+                  <button type="button" className="btn btn--sm" onClick={() => onPhaseChange('experiment')}>
+                    ← К эксперименту
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {reportError ? (
+              <div role="alert" className="alert alert--danger">
+                {reportError}
+              </div>
+            ) : null}
+
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.5rem' }}>
               <button
                 type="button"
@@ -291,7 +325,7 @@ export function GuidedWorkflow({
               <button
                 type="button"
                 className="btn btn--primary"
-                disabled={!hasConclusion}
+                disabled={!hasConclusion || !hasAtLeastOneMeasurement}
                 onClick={onGenerateReport}
               >
                 Сформировать научный отчёт →

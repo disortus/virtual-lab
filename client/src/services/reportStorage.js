@@ -1,5 +1,15 @@
 const REPORTS_KEY = 'vsl_reports_v1';
 
+export function validateReportInput(reportInput) {
+  if (!reportInput || typeof reportInput !== 'object') {
+    throw new Error('Некорректные данные отчёта.');
+  }
+  if (!Array.isArray(reportInput.measurements) || reportInput.measurements.length < 1) {
+    throw new Error('Нельзя сохранить отчёт без измерений. Добавьте хотя бы один замер на стенде.');
+  }
+  return true;
+}
+
 export function listReports() {
   try {
     const raw = localStorage.getItem(REPORTS_KEY);
@@ -16,6 +26,8 @@ export function getReportById(id) {
 }
 
 export function saveReport(reportInput) {
+  validateReportInput(reportInput);
+
   const existing = listReports();
   const report = {
     id: `rep-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,

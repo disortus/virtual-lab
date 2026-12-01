@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getExperimentById } from '../simulations/index.js';
 import { OHMS_BOUNDS, generateOhmsChartSeries } from '../simulations/ohms-law/model.js';
@@ -45,6 +45,9 @@ export function ExperimentWorkspacePage() {
   const [messages, setMessages] = useState([]);
   const [mentorLoading, setMentorLoading] = useState(false);
   const [mentorError, setMentorError] = useState('');
+  const [measurementNotice, setMeasurementNotice] = useState(null);
+  const [reportError, setReportError] = useState('');
+  const noticeTimerRef = useRef(null);
 
   const {
     research,
@@ -57,6 +60,21 @@ export function ExperimentWorkspacePage() {
     resetResearch,
   } = useResearchState(experiment?.id || 'ohms-law');
 
+  const showMeasurementNotice = useCallback((type, text) => {
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    setMeasurementNotice({ type, text });
+    noticeTimerRef.current = setTimeout(() => {
+      setMeasurementNotice(null);
+      noticeTimerRef.current = null;
+    }, 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
+
   // Reset workspace state when switching experiments
   useEffect(() => {
     if (!experiment) return;
@@ -65,6 +83,8 @@ export function ExperimentWorkspacePage() {
     setRecentActions([]);
     setMessages([]);
     setMentorError('');
+    setMeasurementNotice(null);
+    setReportError('');
     document.title = `${experiment.shortTitle} | Virtual Science Lab`;
   }, [experimentId]);
 
@@ -107,10 +127,19 @@ export function ExperimentWorkspacePage() {
 
   const handleRecordMeasurement = () => {
     if (!experiment || !computed) return;
-    addMeasurement({
+    const result = addMeasurement({
       parameters: { ...params },
       results: { ...computed },
     });
+    if (result?.duplicate) {
+      showMeasurementNotice(
+        'warning',
+        'Замер с такими же параметрами уже есть в журнале. Измените хотя бы один значимый параметр установки.'
+      );
+      return;
+    }
+    setReportError('');
+    showMeasurementNotice('info', 'Замер зафиксирован в журнале измерений.');
     logAction('Зафиксирован экспериментальный замер в журнале');
   };
 
@@ -204,30 +233,35 @@ export function ExperimentWorkspacePage() {
 
   const handleGenerateReport = () => {
     if (!experiment) return;
+    setReportError('');
     const mentorNotes = messages
       .filter((m) => m.role === 'mentor')
       .slice(-2)
       .map((m) => m.text)
       .join('\n\n');
 
-    const report = saveReport({
-      experimentId: experiment.id,
-      experimentCode: experiment.code,
-      experimentTitle: experiment.title,
-      objective: experiment.guided.objective,
-      researchQuestion: experiment.guided.researchQuestion,
-      hypothesisChoice: research.hypothesisLabel || 'Не выбрана',
-      hypothesisReasoning: research.hypothesisReasoning || 'Не указано',
-      parameters: { ...params },
-      measurements: research.measurements,
-      columns: experiment.measurementColumns,
-      analysisNotes:
-        mentorNotes ||
-        `Собрано замеров: ${research.measurements.length}. Исследована зависимость для формулы ${experiment.formula}.`,
-      conclusion: research.conclusion,
-    });
+    try {
+      const report = saveReport({
+        experimentId: experiment.id,
+        experimentCode: experiment.code,
+        experimentTitle: experiment.title,
+        objective: experiment.guided.objective,
+        researchQuestion: experiment.guided.researchQuestion,
+        hypothesisChoice: research.hypothesisLabel || 'Не выбрана',
+        hypothesisReasoning: research.hypothesisReasoning || 'Не указано',
+        parameters: { ...params },
+        measurements: research.measurements,
+        columns: experiment.measurementColumns,
+        analysisNotes:
+          mentorNotes ||
+          `Собрано замеров: ${research.measurements.length}. Исследована зависимость для формулы ${experiment.formula}.`,
+        conclusion: research.conclusion,
+      });
 
-    navigate(`/reports/${report.id}`);
+      navigate(`/reports/${report.id}`);
+    } catch (err) {
+      setReportError(err.message || 'Не удалось сохранить научный отчёт.');
+    }
   };
 
   if (!experiment || !computed) {
@@ -443,8 +477,8 @@ export function ExperimentWorkspacePage() {
             <GuidedWorkflow
               experiment={experiment}
               research={research}
-              currentParams={params}
-              currentResults={computed}
+              measurementNotice={measurementNotice}
+              reportError={reportError}
               onPhaseChange={setPhase}
               onSelectHypothesis={setHypothesis}
               onRecordMeasurement={handleRecordMeasurement}
@@ -662,6 +696,15 @@ export function ExperimentWorkspacePage() {
               </button>
             </div>
           </section>
+
+          {measurementNotice ? (
+            <div
+              role="status"
+              className={`alert ${measurementNotice.type === 'warning' ? 'alert--warning' : 'alert--info'}`}
+            >
+              {measurementNotice.text}
+            </div>
+          ) : null}
 
           {/* Parameters Deck + Live Scientific Chart */}
           <div className="workspace-deck-grid">

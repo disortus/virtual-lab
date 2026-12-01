@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { isDuplicateMeasurement, tryAddMeasurement } from '../utils/measurements.js';
 
 const INITIAL_RESEARCH = {
   phase: 'explore',
@@ -22,9 +23,13 @@ function loadResearch(experimentId) {
 
 export function useResearchState(experimentId) {
   const [research, setResearch] = useState(() => loadResearch(experimentId));
+  const researchRef = useRef(research);
+  researchRef.current = research;
 
   useEffect(() => {
-    setResearch(loadResearch(experimentId));
+    const loaded = loadResearch(experimentId);
+    researchRef.current = loaded;
+    setResearch(loaded);
   }, [experimentId]);
 
   useEffect(() => {
@@ -48,29 +53,43 @@ export function useResearchState(experimentId) {
     }));
   }, []);
 
-  const addMeasurement = useCallback((measurement) => {
-    setResearch((prev) => ({
-      ...prev,
-      measurements: [
-        ...prev.measurements.slice(-11),
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          timestamp: new Date().toISOString(),
-          ...measurement,
-        },
-      ],
-    }));
-  }, []);
+  const addMeasurement = useCallback(
+    (measurement) => {
+      if (isDuplicateMeasurement(researchRef.current.measurements, experimentId, measurement?.parameters)) {
+        return { added: false, duplicate: true };
+      }
+
+      let outcome = { added: false, duplicate: false };
+      setResearch((prev) => {
+        const res = tryAddMeasurement(prev.measurements, experimentId, measurement);
+        outcome = { added: res.added, duplicate: res.duplicate };
+        if (!res.added) return prev;
+        const next = { ...prev, measurements: res.measurements };
+        researchRef.current = next;
+        return next;
+      });
+      return outcome;
+    },
+    [experimentId]
+  );
 
   const removeMeasurement = useCallback((id) => {
-    setResearch((prev) => ({
-      ...prev,
-      measurements: prev.measurements.filter((m) => m.id !== id),
-    }));
+    setResearch((prev) => {
+      const next = {
+        ...prev,
+        measurements: prev.measurements.filter((m) => m.id !== id),
+      };
+      researchRef.current = next;
+      return next;
+    });
   }, []);
 
   const clearMeasurements = useCallback(() => {
-    setResearch((prev) => ({ ...prev, measurements: [] }));
+    setResearch((prev) => {
+      const next = { ...prev, measurements: [] };
+      researchRef.current = next;
+      return next;
+    });
   }, []);
 
   const setConclusion = useCallback((conclusion) => {
@@ -78,7 +97,9 @@ export function useResearchState(experimentId) {
   }, []);
 
   const resetResearch = useCallback(() => {
-    setResearch({ ...INITIAL_RESEARCH });
+    const resetState = { ...INITIAL_RESEARCH };
+    researchRef.current = resetState;
+    setResearch(resetState);
   }, []);
 
   return {
