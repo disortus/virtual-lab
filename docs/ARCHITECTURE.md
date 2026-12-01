@@ -1,30 +1,41 @@
-# Архитектура Virtual Science Lab (Phase 2)
+# Сквозная архитектура Virtual Science Lab
 
-## Главный принцип
+За детальными файлами и контрактами обращайтесь к [client/README.md](../client/README.md) и [server/README.md](../server/README.md). Ниже — общая архитектура слоёв, потоков данных и хранения.
 
-**Simulation Engine полностью отделён от AI Learning Engine.** ИИ никогда не вычисляет физические величины и не подменяет математическую модель.
+---
+
+## 1. Разделение границ системы (4 слоя)
+
+1. **Simulation Engine (Browser, детерминированный слой)**
+   Вычисляет физические величины и кривые по точным формулам, контролирует границы параметров (`BOUNDS`) и управляет анимацией стендов. Не обращается к LLM и не зависит от сети.
+2. **Research & Report Layer (Browser, `localStorage`)**
+   Управляет 6 фазами Guided Research, отбирает уникальные замеры в журнал и валидирует/формирует научные отчёты.
+3. **Verification & Security Gateway (Express Backend)**
+   Отсекает попытки подмены системного промпта и prompt injection, ограничивает трафик и заново пересчитывает физику всех 8 установок для текущего состояния и замеров.
+4. **AI Learning Engine (Gemini API + Demo Fallback)**
+   Работает исключительно по проверенному серверному контексту, применяет метод Сократа и при любых сбоях внешнего API бесшовно переключается на локальный сценарный движок.
 
 ```text
-User Interaction (слайдеры, ручной ввод, переключатели)
-       │
-       ▼
-Simulation Engine (client/src/simulations/*/model.js)
-       │ — 8 детерминированных моделей, граничные ограничения, защита от NaN/Infinity
-       ▼
-Calculated Results ──► SVG/Canvas-стенд + Приборы + Chart.js
-       │
-       ▼ (параметры, гипотеза, история замеров)
-Backend API (/api/mentor/*)
-       │
-       ├──► physicsVerifier.js (пересчёт всех 8 экспериментов на сервере)
-       ├──► mentorValidator.js (валидация, лимиты, prompt-injection фильтр)
-       └──► geminiService.js ──► Gemini API (@google/genai) или Demo Mode
+[UI Controls] ──► [Simulation Engine] ──► [Stage / Meters / Chart / Journal]
+                         │
+                         │ (только параметры + замеры, без client results)
+                         ▼
+[Express Gateway: CORS -> RateLimit -> Validator -> PhysicsVerifier]
+                         │
+            ┌────────────┴────────────┐
+            ▼                         ▼
+    [Gemini Interactions]     [Demo Mentor Engine]
+      (при ошибке/таймауте ──────► fallback)
 ```
 
-## Разделы и модули
+---
 
-- `client/src/simulations/` — 8 экспериментов (`ohms-law`, `free-fall`, `projectile-motion`, `refraction`, `series-parallel`, `newtons-second-law`, `ideal-gas`, `wave-interference`), объединённых в `index.js`.
-- `client/src/components/ui/RangeSlider.jsx` — нативный `<input type="range">`, синхронизированный с ручным `<input type="number">` (`Enter` / `onBlur` + clamping).
-- `client/src/utils/parameterFormatter.js` — словарь человекочитаемых названий, символов и единиц измерения для научных отчётов.
-- `client/src/pages/` — Landing, Laboratories (`Physics Lab` Available / `Chemistry Lab` Coming Soon), PhysicsLab (5 научных направлений), ExperimentWorkspace (Guided по умолчанию + Free), Reports & ReportDetail.
-- `server/src/` — Express API с CORS, rate limiting, серверным системным промптом, серверной верификацией физики для всех 8 экспериментов и `demoMentorService.js`.
+## 2. Архитектура хранения данных: Beta → Target (Phase 3)
+
+| Аспект | Текущая Beta (`localStorage`) | Целевая архитектура ([BACKLOG.md](BACKLOG.md)) |
+| --- | --- | --- |
+| Идентификация | Анонимная, без входа и паролей | **Опциональная** регистрация/вход по **JWT** (гостевой режим сохраняется) |
+| Черновики опытов | Ключ `vsl_research_<experimentId>` | Коллекция `research_sessions` в **MongoDB** + миграция из `localStorage` |
+| Научные отчёты | Ключ `vsl_reports_v1` (до 40 записей) | Коллекция `reports` в **MongoDB** с привязкой к пользователю |
+| Прогресс и аналитика | В рамках одного эксперимента | Коллекция `learning_progress` (**Модуль 6: Learning Progress**) |
+| Верификация моделей | 8 физических моделей в `physicsVerifier.js` | Единый реестр верификаторов Physics Lab + Chemistry Lab |

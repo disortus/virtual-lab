@@ -1,71 +1,46 @@
-# Virtual Science Lab — ITFest 2026 Beta (Phase 2)
+# Virtual Science Lab
 
 > **Don't just learn science. Discover it.**
 
-**Virtual Science Lab** — интерактивная исследовательская лаборатория для секции *Minds and Machines in Rethinking Learning* (ITFest 2026). Ученик исследует физические законы на детерминированных симуляциях, выдвигает гипотезы, вводит точные параметры (слайдерами или вручную), собирает измерения и работает с **AI Lab Mentor** по методу Сократа (*«The AI should teach students HOW to think, not WHAT to think»*).
+**Virtual Science Lab** — интерактивная исследовательская платформа по естественным наукам для секции *Minds and Machines in Rethinking Learning* (**ITFest 2026**). Ученик выдвигает гипотезу, ставит опыты на детерминированных симуляциях (8 экспериментов по 5 разделам физики), собирает замеры, строит графики и обсуждает закономерности с **AI Lab Mentor** по методу Сократа.
 
 ---
 
-## 8 интерактивных экспериментов по 5 разделам физики
+## Быстрый старт
 
-### 1. Mechanics & Motion
-- `EXP—02` **Свободное падение тела** (`s = g·t² / 2`) — вакуумная башня со шкалой высоты, стробоскопическими отметками каждые $T/6$ и сравнением планет.
-- `EXP—03` **Движение тела под углом к горизонту** (`L = v₀²·sin(2α) / g`) — баллистический стенд с транспортиром и разложением $\vec{v}(t)$ на $v_x$ и $v_y$.
-- `EXP—06` **Второй закон Ньютона** (`a = (F_тяги − F_тр) / m`) — рельс с тележкой, векторами сил и порогом трения покоя.
-
-### 2. Electricity & Circuits
-- `EXP—01` **Закон Ома для участка цепи** (`I = U / R`, `P = U·I`) — лабораторный блок питания, ключ цепи, калиброванный амперметр и тепловая мощность резистора.
-- `EXP—05` **Последовательное и параллельное соединение** (`R_посл = R₁+R₂ | 1/R_пар = 1/R₁+1/R₂`) — живое переключение топологии цепи и токи ветвей.
-
-### 3. Optics
-- `EXP—04` **Преломление света и ПВО** (`n₁·sin(θ₁) = n₂·sin(θ₂)`) — оптический гониометр со шкалой 360°, дугами углов и полным внутренним отражением.
-
-### 4. Thermodynamics
-- `EXP—07` **Уравнение идеального газа** (`pV = nRT`) — цилиндр с подвижным поршнем, манометр, кинетическая модель молекул и изотермы $p(V)$.
-
-### 5. Waves & Oscillations
-- `EXP—08` **Интерференция и суперпозиция волн** (`y_рез = y₁ + y₂`) — двухлучевой волновой осциллограф с фазовым сдвигом $\Delta\varphi$ и режимами усиления/гашения.
-
-> **Chemistry Lab** (`LAB—02`) остаётся в статусе **Coming Soon** без фиктивных симуляций.
-
----
-
-## Ключевые особенности Phase 2
-
-- **Единый акцентный цвет `#315BE8`** для интерфейса, кнопок, навигации и контролов; `#EF8737` зарезервирован для физических явлений (тепло, векторы сил, активные точки графиков, предупреждения ПВО).
-- **Синхронизированный числовой ввод + слайдеры**: точное значение можно ввести вручную (`Enter` / `onBlur` с ограничением `min`/`max`).
-- **Guided Research (основной режим)**: 6-этапный цикл `Explore → Hypothesize → Experiment → Observe → Analyze → Conclude`, при этом `Free Exploration` и кнопка *«Объяснить происходящее»* доступны в любой момент.
-- **Человекочитаемые научные отчёты**: структурированные параметры с единицами измерения (без сырого JSON), сохранение в `localStorage` и печать в PDF.
-- **AI Lab Mentor**: `@google/genai` (Interactions API) + серверная проверка физики (`physicsVerifier.js`) + защита от prompt injection + честный **Demo Mode** без API-ключа.
-
----
-
-## Быстрый старт и проверка
+Требования: **Node.js >= 20**, **npm >= 10**.
 
 ```bash
 npm run install:all
-npm run dev:server   # Backend на http://localhost:5000 (DEMO MODE без GEMINI_API_KEY)
-npm run dev:client   # Frontend на http://localhost:5173
+npm run dev:server   # Backend API на http://localhost:5000 (без GEMINI_API_KEY работает в Demo Mode)
+npm run dev:client   # Frontend SPA на http://localhost:5173
 ```
 
 Сборка и тесты:
 ```bash
 npm run build        # Production-сборка client/dist
-npm test             # 10 unit-тестов физики + 6 тестов API/безопасности
+npm test             # 17 unit-тестов клиента + 9 тестов API/безопасности сервера
 ```
 
 ---
 
-## Развёртывание (Vercel + Render)
+## Деплой
 
-1. **Backend (Render)**: используйте `render.yaml` (`Root Directory = server`, `Build = npm install`, `Start = npm start`, `Health = /api/health`). Задайте `GEMINI_API_KEY` (опционально), `GEMINI_MODEL=gemini-3.8-flash` и `CLIENT_URL=https://ваш-фронтенд.vercel.app`.
-2. **Frontend (Vercel)**: `Root Directory = client` (`client/vercel.json` настроен для SPA), `Build = npm run build`, `Output = dist`. Задайте `VITE_API_URL=https://ваш-бэкенд.onrender.com`.
+- **Backend (Render):** конфигурация в [render.yaml](render.yaml) (`Root Directory = server`, `Health = /api/health`). Переменные: `GEMINI_API_KEY` (опционально), `GEMINI_MODEL=gemini-3.8-flash`, `GEMINI_TIMEOUT_MS=20000`, `CLIENT_URL`.
+- **Frontend (Vercel):** `Root Directory = client` (SPA fallback в [client/vercel.json](client/vercel.json)), переменная `VITE_API_URL`.
 
 ---
 
-## Документация
+## Навигация по документации (у каждого файла своя роль)
 
-- [Архитектура](docs/ARCHITECTURE.md)
-- [Руководство разработчика](docs/DEVELOPMENT.md)
-- [AI Lab Mentor и безопасность](docs/AI_BEHAVIOR.md)
-- [Сценарий демонстрации ITFest 2026](docs/DEMO_SCRIPT.md)
+| Документ | Для кого и зачем |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | Правила разработки, инварианты качества и Git-дисциплина для тимейтов и AI-агентов |
+| [client/README.md](client/README.md) | Внутреннее устройство Frontend: маршруты SPA, симуляции, цикл исследования, отчёты |
+| [server/README.md](server/README.md) | Логика Backend, контракты REST API, серверный пересчёт физики, диагностика Gemini |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Сквозная архитектура данных и границы подсистем |
+| [docs/AI_BEHAVIOR.md](docs/AI_BEHAVIOR.md) | Педагогика метода Сократа, модель угроз и защита от prompt injection |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Онбординг разработчика, настройка окружения и гайд добавления эксперимента |
+| [docs/BACKLOG.md](docs/BACKLOG.md) | Реализованные модули (Аналитика и Отчёты) и дорожная карта (Chemistry Lab, MongoDB/JWT, Learning Progress) |
+| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | Поминутный сценарий живой демонстрации на жюри |
+| [docs/team/README.md](docs/team/README.md) | Пакет документации для нетехнических участников команды и подготовки к защите |

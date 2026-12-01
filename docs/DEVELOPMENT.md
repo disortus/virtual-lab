@@ -1,25 +1,38 @@
-# Руководство разработчика
+# Руководство по разработке и расширению
 
-## Требования
-- Node.js `>= 20`
-- npm `>= 10`
+Обязательные инварианты, дизайн-токены и правила Git зафиксированы в [AGENTS.md](../AGENTS.md). Здесь — практический старт и шаблон добавления нового эксперимента.
 
-## Команды корневого `package.json`
+---
 
-| Команда | Назначение |
-| --- | --- |
-| `npm run install:all` | Установка зависимостей в `client/` и `server/` |
-| `npm run dev:server` | Запуск Express API в режиме `--watch` на порту `5000` |
-| `npm run dev:client` | Запуск Vite dev-сервера на порту `5173` (с прокси `/api` → `5000`) |
-| `npm run build` | Production-сборка `client/dist/` |
-| `npm test` | Запуск unit-тестов физики (`client`) и API/безопасности (`server`) |
+## 1. Настройка локальной среды
 
-## Как добавить новый эксперимент
+**Требования:** Node.js `>= 20`, npm `>= 10`.
 
-1. Создайте директорию `client/src/simulations/<id>/` с тремя файлами:
-   - `model.js` — чистые функции расчёта и генерации графиков (`sanitizeNumber`, `round`).
-   - `config.js` — метаданные, границы параметров, пресеты и вопросы Guided Research.
-   - `Stage.jsx` — интерактивный SVG/Canvas стенд.
-2. Зарегистрируйте эксперимент в `client/src/simulations/index.js`.
-3. Добавьте серверную верификацию формул в `server/src/services/physicsVerifier.js` и сценарий Demo Mode в `server/src/services/demoMentorService.js`.
-4. Добавьте unit-тесты в `client/src/simulations/simulations.test.js` и `server/src/mentor.test.js`.
+```bash
+npm run install:all
+npm run dev:server   # API на http://localhost:5000
+npm run dev:client   # Vite на http://localhost:5173
+```
+
+**Полезные нюансы окружения:**
+- **Открывайте в браузере именно `http://localhost:5173`**: по умолчанию CORS на сервере (`CLIENT_URL`) разрешает `localhost:5173`, а обращение через `http://127.0.0.1:5173` без добавления в `CLIENT_URL` будет отклонено сервером.
+- **Переменные `server/.env` (или корневого `.env`):** `PORT` (`5000`), `CLIENT_URL` (`http://localhost:5173`), `GEMINI_API_KEY` (опционально — без него сразу работает Demo Mode), `GEMINI_MODEL` (`gemini-3.8-flash`), `GEMINI_TIMEOUT_MS` (`20000`).
+- **Скрипты проверки:** `npm run build` (сборка `client/dist/`) и `npm test` (`17` клиентских + `9` серверных тестов).
+
+---
+
+## 2. Пошаговое добавление нового эксперимента (`<id>`)
+
+### Шаг 1. Клиентская модель, конфиг и стенд (`client/src/simulations/<id>/`)
+1. `model.js` — экспортируйте `*_BOUNDS`, чистую функцию расчёта `calculate<Name>(params)` (через `sanitizeNumber` и `round`) и генератор серии точек для Chart.js. Проверьте, что `defaultParams` и все `presets` точно попадают в `min + k * step`.
+2. `config.js` — опишите `id`, `code`, `branch`, `branchKey`, `formula` (в точном научном регистре!), `quantities`, `defaultParams`, `units`, `presets`, `guided` и `measurementColumns`.
+3. `Stage.jsx` — создайте интерактивный `<svg>` или `<canvas>` с `role="img"` и осмысленным `aria-label`.
+
+### Шаг 2. Регистрация, метаданные и рабочее пространство
+4. Подключите эксперимент в [client/src/simulations/index.js](../client/src/simulations/index.js).
+5. Добавьте перечень физически значимых параметров в `SIGNIFICANT_PARAM_KEYS` ([client/src/utils/measurements.js](../client/src/utils/measurements.js)) и человекочитаемые подписи/единицы в `PARAMETER_META` ([client/src/utils/parameterFormatter.js](../client/src/utils/parameterFormatter.js)).
+6. Подключите Stage, `MeterReadout`, `RangeSlider` и `ScientificChart` в [client/src/pages/ExperimentWorkspacePage.jsx](../client/src/pages/ExperimentWorkspacePage.jsx).
+
+### Шаг 3. Серверная верификация и тесты
+7. Добавьте идентичный расчёт в `EXPERIMENT_SPECS` ([server/src/services/physicsVerifier.js](../server/src/services/physicsVerifier.js)) и сценарий + `buildWhatNextSuggestion` в [server/src/services/demoMentorService.js](../server/src/services/demoMentorService.js).
+8. Добавьте тесты модели/границ/регистра в `client/src/simulations/simulations.test.js` и тест серверной верификации в `server/src/mentor.test.js`, затем прогоните `npm run build && npm test`.
