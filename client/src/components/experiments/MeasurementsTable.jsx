@@ -1,3 +1,5 @@
+import { formatMeasurementCell } from '../../utils/measurements.js';
+
 export function MeasurementsTable({ columns, measurements, onRemove, onClear }) {
   if (!measurements || measurements.length === 0) {
     return (
@@ -42,7 +44,7 @@ export function MeasurementsTable({ columns, measurements, onRemove, onClear }) 
                   const val = m.values?.[col.key] ?? m.results?.[col.key] ?? m.parameters?.[col.key];
                   return (
                     <td key={col.key} className="num">
-                      {val === null || val === undefined ? 'ПВО (нет)' : val}
+                      {formatMeasurementCell(col.key, val)}
                     </td>
                   );
                 })}

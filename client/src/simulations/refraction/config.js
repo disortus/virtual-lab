@@ -59,5 +59,6 @@ export const refractionConfig = {
     { key: 'incidentAngle', label: 'θ₁ (°)' },
     { key: 'refractedAngle', label: 'θ₂ (°)' },
     { key: 'criticalAngle', label: 'θ_кр (°)' },
+    { key: 'isTotalInternalReflection', label: 'ПВО' },
   ],
 };

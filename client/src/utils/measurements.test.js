@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   buildMeasurementSignature,
+  formatMeasurementCell,
   isDuplicateMeasurement,
   normalizeParamValue,
   tryAddMeasurement,
@@ -148,4 +149,16 @@ test('validateReportInput and saveReport block reports without measurements whil
       globalThis.localStorage = prevStorage;
     }
   }
+});
+
+test('formatMeasurementCell separates undefined critical angle and TIR status cleanly', () => {
+  // Air -> Glass: criticalAngle is null (not TIR)
+  assert.equal(formatMeasurementCell('criticalAngle', null), '—');
+  assert.equal(formatMeasurementCell('isTotalInternalReflection', false), 'Нет');
+  assert.equal(formatMeasurementCell('refractedAngle', 19.47), '19.47');
+
+  // Glass -> Air TIR: criticalAngle defined, refractedAngle null
+  assert.equal(formatMeasurementCell('criticalAngle', 41.81), '41.81');
+  assert.equal(formatMeasurementCell('isTotalInternalReflection', true), 'Да');
+  assert.equal(formatMeasurementCell('refractedAngle', null), '—');
 });

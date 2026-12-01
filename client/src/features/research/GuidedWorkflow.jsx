@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { formatMeasurementCell } from '../../utils/measurements.js';
 
 const PHASES = [
   { id: 'explore', num: '01', label: 'Изучение' },
@@ -218,7 +219,7 @@ export function GuidedWorkflow({
                         : '';
                     return (
                       <span key={col.key} className="mono" style={{ fontSize: '0.84rem' }}>
-                        {col.label}: {v1 ?? 'ПВО'} → {v2 ?? 'ПВО'}
+                        {col.label}: {formatMeasurementCell(col.key, v1)} → {formatMeasurementCell(col.key, v2)}
                         {diff}
                       </span>
                     );

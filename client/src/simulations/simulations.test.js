@@ -126,6 +126,17 @@ test("Refraction: calculates Snell's law and detects Total Internal Reflection",
   assert.equal(tir.transmittance, 0);
   assert.ok(Math.abs(tir.criticalAngle - 41.81) < 0.05);
 
+  // Critical angle boundary: Glass -> Air just below (41 deg) vs just above (42 deg)
+  const belowCritical = calculateRefraction({ incidentAngle: 41, n1: 1.5, n2: 1.0 });
+  assert.equal(belowCritical.criticalAngle, 41.81);
+  assert.equal(belowCritical.isTotalInternalReflection, false);
+  assert.ok(typeof belowCritical.refractedAngle === 'number' && belowCritical.refractedAngle > 75);
+
+  const aboveCritical = calculateRefraction({ incidentAngle: 42, n1: 1.5, n2: 1.0 });
+  assert.equal(aboveCritical.criticalAngle, 41.81);
+  assert.equal(aboveCritical.isTotalInternalReflection, true);
+  assert.equal(aboveCritical.refractedAngle, null);
+
   const curve = generateRefractionCurve({ n1: 1.5, n2: 1.0 });
   assert.ok(curve.points.every((pt) => pt.x < 42));
 });
