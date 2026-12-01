@@ -394,9 +394,9 @@ export function ExperimentWorkspacePage() {
   } else if (experiment.id === 'ideal-gas') {
     const gasSeries = generateIdealGasIsotherm(params);
     chartProps = {
-      title: `Изотерма P(V) при T = ${params.temperature} К и n = ${params.moles} моль`,
+      title: `Изотерма p(V) при T = ${params.temperature} К и n = ${params.moles} моль`,
       xLabel: 'Объём V (л)',
-      yLabel: 'Давление P (кПа)',
+      yLabel: 'Давление p (кПа)',
       caption: 'Гипербола Бойля–Мариотта: синяя кривая — текущая температура, пунктир — эталон 300 К.',
       datasets: [
         { label: `Текущая изотерма (${params.temperature} К)`, data: gasSeries.currentPoints, color: '#315BE8', fill: true },
@@ -668,8 +668,8 @@ export function ExperimentWorkspacePage() {
 
               {experiment.id === 'ideal-gas' ? (
                 <>
-                  <MeterReadout label="Давление" symbol="P" value={computed.pressureKpa} unit="кПа" accent />
-                  <MeterReadout label="Давление (атм)" symbol="P_атм" value={computed.pressureAtm} unit="атм" />
+                  <MeterReadout label="Давление" symbol="p" value={computed.pressureKpa} unit="кПа" accent />
+                  <MeterReadout label="Давление (атм)" symbol="p_атм" value={computed.pressureAtm} unit="атм" />
                   <MeterReadout label="Температура" symbol="T" value={computed.temperature} unit="К" />
                   <MeterReadout label="Объём сосуда" symbol="V" value={computed.volume} unit="л" />
                 </>

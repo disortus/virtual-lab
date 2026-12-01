@@ -219,7 +219,7 @@ export function IdealGasStage({ state }) {
       ctx.fillText(`T = ${cur.temperature} К (${cur.tempCelsius} °C)`, 420, 238);
       ctx.fillText(`V = ${cur.volume} л · n = ${cur.moles} моль`, 420, 260);
       ctx.fillStyle = '#315BE8';
-      ctx.fillText(`P = ${cur.pressureKpa} кПа (${cur.pressureAtm} атм)`, 420, 282);
+      ctx.fillText(`p = ${cur.pressureKpa} кПа (${cur.pressureAtm} атм)`, 420, 282);
       ctx.fillStyle = '#505862';
       ctx.font = '10px "IBM Plex Mono", monospace';
       ctx.fillText(`v_ср ~ ${cur.avgSpeedFactor}× от 300 К`, 420, 303);
@@ -238,7 +238,7 @@ export function IdealGasStage({ state }) {
         width={660}
         height={355}
         role="img"
-        aria-label={`Симуляция идеального газа: T = ${temperature} К, V = ${volume} л, n = ${moles} моль, P = ${pressureKpa} кПа`}
+        aria-label={`Симуляция идеального газа: T = ${temperature} К, V = ${volume} л, n = ${moles} моль, p = ${pressureKpa} кПа`}
         style={{
           width: '100%',
           height: 'auto',
@@ -249,7 +249,7 @@ export function IdealGasStage({ state }) {
       />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.5rem' }} className="mono">
         <span style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
-          Качественная кинетическая модель: число точек ~ n, скорость ~ √T, давление P = nRT/V строго по формуле
+          Качественная кинетическая модель: число точек ~ n, скорость ~ √T, давление p = nRT/V строго по формуле
         </span>
         <span style={{ fontSize: '0.76rem', color: 'var(--accent-blue)', fontWeight: 600 }}>
           {pressureAtm} атм · {tempCelsius} °C · {avgSpeedFactor}× v₀

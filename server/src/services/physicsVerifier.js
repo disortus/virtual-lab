@@ -164,7 +164,7 @@ export const EXPERIMENT_SPECS = {
   'ideal-gas': {
     id: 'ideal-gas',
     title: 'Уравнение состояния идеального газа',
-    objective: 'Исследовать зависимость давления от объёма, абсолютной температуры и количества вещества (PV = nRT).',
+    objective: 'Исследовать зависимость давления от объёма, абсолютной температуры и количества вещества (pV = nRT).',
     units: { temperature: 'К', volume: 'л', moles: 'моль', pressureKpa: 'кПа', pressureAtm: 'атм' },
     compute(rawParams = {}) {
       const temperature = round(sanitizeNumber(rawParams.temperature, 300, 200, 800), 1);

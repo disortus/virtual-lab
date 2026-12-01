@@ -245,23 +245,23 @@ function buildIdealGasDemo(payload) {
 
   if (payload.endpointType === 'analyze' && payload.action === 'review_conclusion') {
     return (
-      `Ты проверил(а) состояние газа: T = ${temperature} К, V = ${volume} л, n = ${moles} моль → P = ${pressureKpa} кПа. ` +
-      'Убедись, что в заключении отражено, почему при постоянной T произведение P·V остаётся постоянным.'
+      `Ты проверил(а) состояние газа: T = ${temperature} К, V = ${volume} л, n = ${moles} моль → p = ${pressureKpa} кПа. ` +
+      'Убедись, что в заключении отражено, почему при постоянной T произведение p·V остаётся постоянным.'
     );
   }
   if (payload.endpointType === 'analyze') {
     return (
       `В журнале замеров: ${measurements.length}. Сейчас при V = ${volume} л и T = ${temperature} К манометр показывает ${pressureKpa} кПа (${pressureAtm} атм).\n\n` +
-      'Умножь давление P на объём V для двух замеров при одинаковой температуре — что ты замечаешь?'
+      'Умножь давление p на объём V для двух замеров при одинаковой температуре — что ты замечаешь?'
     );
   }
   if (payload.mode === 'free' || payload.endpointType === 'explain') {
     return (
-      `В цилиндре объёмом ${volume} л находится ${moles} моль газа при абсолютной температуре ${temperature} К. По уравнению Менделеева–Клапейрона P = nRT/V давление равно ${pressureKpa} кПа (${pressureAtm} атм).\n\n` +
+      `В цилиндре объёмом ${volume} л находится ${moles} моль газа при абсолютной температуре ${temperature} К. По уравнению Менделеева–Клапейрона p = nRT/V давление равно ${pressureKpa} кПа (${pressureAtm} атм).\n\n` +
       'Если сжать поршень до половины объёма при неизменной температуре, как изменится частота ударов молекул о стенки?'
     );
   }
-  return `Сейчас: T = ${temperature} К, V = ${volume} л, P = ${pressureKpa} кПа. Какой закон (Бойля–Мариотта или Шарля) ты хочешь проверить следующим шагом?`;
+  return `Сейчас: T = ${temperature} К, V = ${volume} л, p = ${pressureKpa} кПа. Какой закон (Бойля–Мариотта или Шарля) ты хочешь проверить следующим шагом?`;
 }
 
 function buildWaveDemo(payload) {

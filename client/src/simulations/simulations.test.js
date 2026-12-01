@@ -9,7 +9,7 @@ import { calculateSeriesParallel, generateSeriesParallelSeries, SERIES_PARALLEL_
 import { calculateNewtonsSecondLaw, generateNewtonChartSeries, NEWTON_BOUNDS } from './newtons-second-law/model.js';
 import { calculateIdealGas, generateIdealGasIsotherm, IDEAL_GAS_BOUNDS } from './ideal-gas/model.js';
 import { calculateWaveInterference, generateInterferenceCurve, sampleWaves, WAVE_BOUNDS } from './wave-interference/model.js';
-import { computeExperimentState, EXPERIMENT_LIST } from './index.js';
+import { computeExperimentState, EXPERIMENT_LIST, EXPERIMENTS } from './index.js';
 
 function assertNoBadNumbers(obj) {
   for (const [k, v] of Object.entries(obj)) {
@@ -257,4 +257,22 @@ test('Ideal Gas preset 11.2 L and all experiment presets align cleanly with slid
       }
     }
   }
+});
+
+test('All experiment formulas and physical quantities preserve exact scientific letter case', () => {
+  assert.equal(EXPERIMENTS['ohms-law'].formula, 'I = U / R');
+  assert.ok(EXPERIMENTS['ohms-law'].quantities.includes('P (Вт)'));
+
+  assert.equal(EXPERIMENTS['free-fall'].formula, 's = g·t² / 2');
+  assert.ok(EXPERIMENTS['free-fall'].quantities.includes('h (м)'));
+  assert.ok(EXPERIMENTS['free-fall'].quantities.includes('g (м/с²)'));
+
+  assert.equal(EXPERIMENTS['projectile-motion'].formula, 'L = v₀²·sin(2α) / g');
+  assert.equal(EXPERIMENTS.refraction.formula, 'n₁·sin(θ₁) = n₂·sin(θ₂)');
+  assert.equal(EXPERIMENTS['newtons-second-law'].formula, 'a = (F_тяги − F_тр) / m');
+  assert.ok(EXPERIMENTS['newtons-second-law'].quantities.includes('m (кг)'));
+
+  assert.equal(EXPERIMENTS['ideal-gas'].formula, 'pV = nRT');
+  assert.ok(EXPERIMENTS['ideal-gas'].quantities.includes('p (кПа)'));
+  assert.equal(EXPERIMENTS['wave-interference'].formula, 'y_рез = y₁ + y₂');
 });

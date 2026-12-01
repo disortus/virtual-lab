@@ -123,7 +123,7 @@ export function ScientificChart({ title, xLabel, yLabel, datasets, caption }) {
         <canvas ref={canvasRef} role="img" aria-label={title || 'Научный график эксперимента'} />
       </div>
       {caption ? (
-        <figcaption className="eyebrow" style={{ marginTop: '0.5rem' }}>
+        <figcaption className="chart-caption" style={{ marginTop: '0.5rem' }}>
           {caption}
         </figcaption>
       ) : null}

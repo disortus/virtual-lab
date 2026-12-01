@@ -8,6 +8,14 @@
   color: var(--ink-secondary);
 }
 
+.chart-caption {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--ink-secondary);
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
@@ -19,7 +27,6 @@
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
   background: var(--bg-paper);
   color: var(--ink-primary);
   white-space: nowrap;
