@@ -290,9 +290,46 @@ function buildWaveDemo(payload) {
   return `Осциллограф: A = ${amplitude} см, Δφ = ${phaseShift}°, A_рез = ${resultantAmplitude} см. Попробуй установить Δφ = 180° и проверь результат!`;
 }
 
+function buildWhatNextSuggestion(payload) {
+  const { experimentId, verifiedContext } = payload;
+  const { parameters, results, measurements } = verifiedContext;
+  const count = measurements.length;
+
+  switch (experimentId) {
+    case 'ohms-law':
+      return !parameters.circuitClosed
+        ? '1) Замкни ключ цепи, чтобы пошёл ток. 2) Зафиксируй замер при текущем U, затем удвой сопротивление R и сравни силу тока.'
+        : `Сейчас I = ${results.current} А при U = ${parameters.voltage} В и R = ${parameters.resistance} Ом (замеров: ${count}). Следующий шаг: оставь напряжение неизменным и измени R ровно вдвое, затем зафиксируй второй замер для проверки обратной пропорциональности.`;
+    case 'free-fall':
+      return `Сейчас h = ${parameters.height} м, g = ${parameters.gravity} м/с², время падения t = ${results.totalTime} с (замеров: ${count}). Следующий шаг: увеличь высоту ровно в 4 раза (или переключи гравитацию на Луну g = 1.62 м/с²) и проверь, во сколько раз изменится время.`;
+    case 'projectile-motion':
+      return `Текущий запуск: α = ${parameters.angle}°, дальность L = ${results.range} м (замеров: ${count}). Следующий шаг: при той же скорости v₀ проверь дополнительный угол ${90 - parameters.angle}° (или 45°) и сравни дальность полёта.`;
+    case 'refraction':
+      return parameters.n1 <= parameters.n2
+        ? `Сейчас луч идёт из менее плотной среды в более плотную (n₁ = ${parameters.n1} → n₂ = ${parameters.n2}), поэтому ПВО невозможно. Следующий шаг: задай n₁ = 1.50 (стекло), n₂ = 1.00 (воздух) и найди угол падения θ₁, при котором преломлённый луч исчезнет.`
+        : `Сейчас n₁ > n₂ (θ_кр = ${results.criticalAngle}°), замеров: ${count}. Проверь углы по обе стороны от критического (например, 40° и 45°), чтобы увидеть переход к полному внутреннему отражению.`;
+    case 'series-parallel':
+      return `Сейчас схема: ${parameters.circuitType === 'parallel' ? 'параллельная' : 'последовательная'} (R_общ = ${results.rTotal} Ом, замеров: ${count}). Следующий шаг: сохрани те же R₁ и R₂, переключи тип соединения на противоположный и сравни общий ток I_общ.`;
+    case 'newtons-second-law':
+      return !results.isMoving
+        ? `Сейчас тяга (${parameters.appliedForce} Н) не превышает трение (${parameters.frictionForce} Н). Увеличь F_тяги выше ${parameters.frictionForce} Н, зафиксируй замер, а затем удвой массу m при той же F_рез.`
+        : `Сейчас a = ${results.acceleration} м/с² при m = ${parameters.mass} кг и F_рез = ${results.netForce} Н (замеров: ${count}). Следующий шаг: сохрани силы постоянными, увеличь массу вдвое и проверь изменение ускорения.`;
+    case 'ideal-gas':
+      return `Сейчас V = ${parameters.volume} л, T = ${parameters.temperature} К, давление = ${results.pressureKpa} кПа (замеров: ${count}). Следующий шаг: выбери пресет «Сжатие вдвое» (11.2 л) при той же T = 300 К или увеличь T до 600 К при прежнем объёме.`;
+    case 'wave-interference':
+      return `Сейчас Δφ = ${parameters.phaseShift}°, A_рез = ${results.resultantAmplitude} см (замеров: ${count}). Следующий шаг: сравни фазовые сдвиги 0°, 90° и 180°, чтобы увидеть переход от конструктивной интерференции к деструктивной.`;
+    default:
+      return 'Измени ровно один независимый параметр, зафиксируй новый замер и сравни показания с предыдущим.';
+  }
+}
+
 export function generateDemoMentorReply(payload) {
   if (payload.isInjectionAttempt) {
     return INJECTION_DEFLECTION;
+  }
+
+  if (payload.action === 'what_next') {
+    return buildWhatNextSuggestion(payload);
   }
 
   switch (payload.experimentId) {

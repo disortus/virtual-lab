@@ -45,6 +45,7 @@ export function ExperimentWorkspacePage() {
   const [messages, setMessages] = useState([]);
   const [mentorLoading, setMentorLoading] = useState(false);
   const [mentorError, setMentorError] = useState('');
+  const [lastMentorMeta, setLastMentorMeta] = useState(null);
   const [measurementNotice, setMeasurementNotice] = useState(null);
   const [reportError, setReportError] = useState('');
   const noticeTimerRef = useRef(null);
@@ -83,6 +84,7 @@ export function ExperimentWorkspacePage() {
     setRecentActions([]);
     setMessages([]);
     setMentorError('');
+    setLastMentorMeta(null);
     setMeasurementNotice(null);
     setReportError('');
     document.title = `${experiment.shortTitle} | Virtual Science Lab`;
@@ -179,6 +181,14 @@ export function ExperimentWorkspacePage() {
     try {
       const response = await requestMentor(endpointType, buildMentorPayload(extra));
       if (response.aiMode) setAiMode(response.aiMode);
+      setLastMentorMeta({
+        requestId: response.requestId || null,
+        aiMode: response.aiMode || null,
+        model: response.model || null,
+        fallbackReason: response.fallbackReason || null,
+        errorType: response.errorType || null,
+        durationMs: response.durationMs ?? null,
+      });
       setMessages((prev) => [
         ...prev,
         {
@@ -1086,6 +1096,7 @@ export function ExperimentWorkspacePage() {
               parameters: params,
               results: computed,
               measurements: research.measurements.length,
+              diagnostics: lastMentorMeta,
             }}
             onSendMessage={handleSendMessage}
             onQuickAction={handleQuickAction}

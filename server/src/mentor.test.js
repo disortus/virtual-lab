@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from './index.js';
+import { askMentor, classifyGeminiError, sanitizeErrorMessage } from './services/geminiService.js';
+import { verifySimulationContext } from './services/physicsVerifier.js';
 
 // Force Demo Mode during unit tests without calling external Gemini API
 delete process.env.GEMINI_API_KEY;
@@ -198,4 +200,154 @@ test('POST /api/mentor/explain verifies Series/Parallel and Newton 2nd Law serve
   } finally {
     server.close();
   }
+});
+
+test('POST /api/mentor/explain handles what_next action with tailored guidance', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/mentor/explain`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        experimentId: 'ideal-gas',
+        mode: 'guided',
+        phase: 'experiment',
+        action: 'what_next',
+        parameters: { temperature: 300, volume: 22.4, moles: 1 },
+        measurements: [{ parameters: { temperature: 300, volume: 22.4, moles: 1 } }],
+      }),
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.aiMode, 'demo');
+    assert.ok(json.requestId);
+    assert.ok(json.reply.includes('Сжатие вдвое') || json.reply.includes('11.2'));
+  } finally {
+    server.close();
+  }
+});
+
+test('classifyGeminiError accurately separates timeout, quota/rate limit, auth, network, and API errors', () => {
+  const timeoutErr = Object.assign(new Error('Gemini API request timed out'), { name: 'AbortError' });
+  assert.deepEqual(classifyGeminiError(timeoutErr), {
+    errorType: 'timeout',
+    fallbackReason: 'gemini_timeout',
+    httpStatus: null,
+  });
+
+  const quotaErr = Object.assign(new Error('Resource exhausted (429)'), { status: 429 });
+  assert.deepEqual(classifyGeminiError(quotaErr), {
+    errorType: 'quota_rate_limit',
+    fallbackReason: 'gemini_quota_or_rate_limit',
+    httpStatus: 429,
+  });
+
+  const authErr = Object.assign(new Error('API key not valid'), { status: 403 });
+  assert.deepEqual(classifyGeminiError(authErr), {
+    errorType: 'auth_error',
+    fallbackReason: 'gemini_auth_error',
+    httpStatus: 403,
+  });
+
+  const networkErr = Object.assign(new Error('fetch failed'), { code: 'ECONNREFUSED' });
+  assert.deepEqual(classifyGeminiError(networkErr), {
+    errorType: 'network_error',
+    fallbackReason: 'gemini_network_error',
+    httpStatus: null,
+  });
+
+  const apiErr = Object.assign(new Error('Service overloaded'), { status: 503 });
+  assert.deepEqual(classifyGeminiError(apiErr), {
+    errorType: 'api_error',
+    fallbackReason: 'gemini_api_error',
+    httpStatus: 503,
+  });
+
+  assert.deepEqual(classifyGeminiError(new Error('Empty response from Gemini API')), {
+    errorType: 'empty_response',
+    fallbackReason: 'gemini_empty_response',
+    httpStatus: null,
+  });
+
+  assert.equal(
+    sanitizeErrorMessage('Request failed with AIzaSySecretToken123456 and ?key=mysecret'),
+    'Request failed with [REDACTED_KEY] and ?key=[REDACTED]'
+  );
+});
+
+test('askMentor emits secret-free structured diagnostic logs on fallback and timeout', async () => {
+  const warnings = [];
+  const mockLogger = {
+    info() {},
+    warn(msg) {
+      warnings.push(JSON.parse(msg));
+    },
+  };
+
+  const payload = {
+    endpointType: 'explain',
+    experimentId: 'ohms-law',
+    mode: 'guided',
+    phase: 'experiment',
+    action: 'what_next',
+    message: '',
+    hypothesisChoice: '',
+    hypothesisReasoning: '',
+    conclusion: '',
+    recentActions: ['Изменено напряжение U → 12'],
+    history: [],
+    verifiedContext: verifySimulationContext('ohms-law', { voltage: 12, resistance: 20, circuitClosed: true }, []),
+    isInjectionAttempt: false,
+  };
+
+  // 1. Quota 429 error with secret in error string -> redacted & classified
+  let capturedOptions = null;
+  const quotaClient = {
+    interactions: {
+      async create(_body, opts) {
+        capturedOptions = opts;
+        const err = new Error('429 Quota exceeded for AIzaFakeSecretKey987654');
+        err.status = 429;
+        throw err;
+      },
+    },
+  };
+
+  const quotaRes = await askMentor(payload, { clientOverride: quotaClient, logger: mockLogger });
+  assert.equal(quotaRes.aiMode, 'demo-fallback');
+  assert.equal(quotaRes.fallbackReason, 'gemini_quota_or_rate_limit');
+  assert.equal(quotaRes.errorType, 'quota_rate_limit');
+  assert.ok(quotaRes.requestId);
+  assert.equal(capturedOptions.maxRetries, 1);
+  assert.ok(capturedOptions.fetchOptions?.signal);
+
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].event, 'mentor.gemini.fallback');
+  assert.equal(warnings[0].httpStatus, 429);
+  assert.equal(warnings[0].errorType, 'quota_rate_limit');
+  assert.ok(warnings[0].contextChars > 50);
+  assert.ok(!JSON.stringify(warnings[0]).includes('AIzaFakeSecretKey987654'));
+  assert.ok(warnings[0].errorMessage.includes('[REDACTED_KEY]'));
+
+  // 2. Timeout / abort triggers fast AbortError classification
+  const hangingClient = {
+    interactions: {
+      create(_body, opts) {
+        return new Promise((_resolve, reject) => {
+          opts.fetchOptions.signal.addEventListener('abort', () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        });
+      },
+    },
+  };
+
+  const timeoutRes = await askMentor(payload, { clientOverride: hangingClient, logger: mockLogger, timeoutMs: 25 });
+  assert.equal(timeoutRes.aiMode, 'demo-fallback');
+  assert.equal(timeoutRes.fallbackReason, 'gemini_timeout');
+  assert.equal(timeoutRes.errorType, 'timeout');
+  assert.equal(warnings.length, 2);
+  assert.equal(warnings[1].errorType, 'timeout');
 });
