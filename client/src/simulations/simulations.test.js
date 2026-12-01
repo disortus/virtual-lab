@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { calculateOhmsLaw, generateOhmsChartSeries } from './ohms-law/model.js';
-import { calculateFreeFall, generateFreeFallSeries } from './free-fall/model.js';
-import { calculateProjectile, generateProjectileTrajectory } from './projectile-motion/model.js';
-import { calculateRefraction, generateRefractionCurve } from './refraction/model.js';
-import { calculateSeriesParallel, generateSeriesParallelSeries } from './series-parallel/model.js';
-import { calculateNewtonsSecondLaw, generateNewtonChartSeries } from './newtons-second-law/model.js';
-import { calculateIdealGas, generateIdealGasIsotherm } from './ideal-gas/model.js';
-import { calculateWaveInterference, generateInterferenceCurve, sampleWaves } from './wave-interference/model.js';
+import { calculateOhmsLaw, generateOhmsChartSeries, OHMS_BOUNDS } from './ohms-law/model.js';
+import { calculateFreeFall, generateFreeFallSeries, FREE_FALL_BOUNDS } from './free-fall/model.js';
+import { calculateProjectile, generateProjectileTrajectory, PROJECTILE_BOUNDS } from './projectile-motion/model.js';
+import { calculateRefraction, generateRefractionCurve, REFRACTION_BOUNDS } from './refraction/model.js';
+import { calculateSeriesParallel, generateSeriesParallelSeries, SERIES_PARALLEL_BOUNDS } from './series-parallel/model.js';
+import { calculateNewtonsSecondLaw, generateNewtonChartSeries, NEWTON_BOUNDS } from './newtons-second-law/model.js';
+import { calculateIdealGas, generateIdealGasIsotherm, IDEAL_GAS_BOUNDS } from './ideal-gas/model.js';
+import { calculateWaveInterference, generateInterferenceCurve, sampleWaves, WAVE_BOUNDS } from './wave-interference/model.js';
 import { computeExperimentState, EXPERIMENT_LIST } from './index.js';
 
 function assertNoBadNumbers(obj) {
@@ -209,4 +209,41 @@ test('Wave Interference: calculates constructive (0 deg), destructive (180 deg),
 
   const curve = generateInterferenceCurve({ amplitude: 1.5, phaseShift: 90 });
   assert.ok(Math.abs(curve.operatingPoint.y - 2.121) < 0.02);
+});
+
+test('Ideal Gas preset 11.2 L and all experiment presets align cleanly with slider BOUNDS', () => {
+  const boundsByExp = {
+    'ohms-law': OHMS_BOUNDS,
+    'free-fall': FREE_FALL_BOUNDS,
+    'projectile-motion': PROJECTILE_BOUNDS,
+    refraction: REFRACTION_BOUNDS,
+    'series-parallel': SERIES_PARALLEL_BOUNDS,
+    'newtons-second-law': NEWTON_BOUNDS,
+    'ideal-gas': IDEAL_GAS_BOUNDS,
+    'wave-interference': WAVE_BOUNDS,
+  };
+
+  assert.equal(IDEAL_GAS_BOUNDS.volume.step, 0.1);
+  const halved = calculateIdealGas({ temperature: 300, volume: 11.2, moles: 1 });
+  assert.equal(halved.volume, 11.2);
+  assert.equal(halved.pressureKpa, 222.7);
+
+  for (const exp of EXPERIMENT_LIST) {
+    const expBounds = boundsByExp[exp.id];
+    assert.ok(expBounds, `Missing bounds mapping for ${exp.id}`);
+    const sets = [{ name: 'defaultParams', params: exp.defaultParams }, ...exp.presets.map((p) => ({ name: p.label, params: p.params }))];
+
+    for (const set of sets) {
+      for (const [key, val] of Object.entries(set.params)) {
+        if (typeof val !== 'number' || !expBounds[key]) continue;
+        const { min, max, step } = expBounds[key];
+        assert.ok(val >= min && val <= max, `${exp.id} (${set.name}) ${key}=${val} out of [${min}, ${max}]`);
+        const stepsFromMin = (val - min) / step;
+        assert.ok(
+          Math.abs(stepsFromMin - Math.round(stepsFromMin)) < 1e-6,
+          `${exp.id} (${set.name}) ${key}=${val} is not aligned with min=${min}, step=${step}`
+        );
+      }
+    }
+  }
 });

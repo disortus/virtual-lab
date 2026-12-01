@@ -36,6 +36,8 @@ export function RangeSlider({
     el.style.setProperty('--control-value', String(value));
   }, [min, max, value]);
 
+  const precision = getStepPrecision(step);
+
   const commitDraft = (rawText) => {
     const normalized = String(rawText).replace(',', '.').trim();
     const parsed = Number(normalized);
@@ -44,8 +46,8 @@ export function RangeSlider({
       return;
     }
     const clamped = clamp(parsed, min, max);
-    const precision = getStepPrecision(step);
-    const snapped = Number((Math.round(clamped / step) * step).toFixed(precision));
+    const stepsFromMin = Math.round((clamped - min) / step);
+    const snapped = Number((min + stepsFromMin * step).toFixed(precision));
     const finalVal = clamp(snapped, min, max);
     setDraft(String(finalVal));
     onChange(finalVal);
@@ -104,7 +106,7 @@ export function RangeSlider({
         value={value}
         disabled={disabled}
         aria-valuetext={formattedValue}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => onChange(Number(Number(e.target.value).toFixed(precision)))}
       />
 
       <div className="control-field__bounds" aria-hidden="true">

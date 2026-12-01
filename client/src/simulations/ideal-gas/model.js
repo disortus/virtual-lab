@@ -5,7 +5,7 @@ export const GAS_CONSTANT_R = 8.314;
 
 export const IDEAL_GAS_BOUNDS = {
   temperature: { min: 200, max: 800, default: 300, step: 10 },
-  volume: { min: 5, max: 50, default: 22.4, step: 0.5 },
+  volume: { min: 5, max: 50, default: 22.4, step: 0.1 },
   moles: { min: 0.5, max: 5.0, default: 1.0, step: 0.1 },
 };
 

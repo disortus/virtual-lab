@@ -2,8 +2,8 @@ import { clamp, round, sanitizeNumber } from '../utils.js';
 
 export const NEWTON_BOUNDS = {
   mass: { min: 1, max: 50, default: 10, step: 1 },
-  appliedForce: { min: 0, max: 200, default: 60, step: 2 },
-  frictionForce: { min: 0, max: 100, default: 20, step: 2 },
+  appliedForce: { min: 0, max: 200, default: 60, step: 1 },
+  frictionForce: { min: 0, max: 100, default: 20, step: 1 },
 };
 
 const TRACK_LENGTH_M = 50;
