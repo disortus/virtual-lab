@@ -5,6 +5,7 @@ export function MentorPanel({
   experimentTitle,
   mode,
   aiMode,
+  aiProvider,
   messages,
   loading,
   error,
@@ -32,16 +33,19 @@ export function MentorPanel({
     setInput('');
   };
 
-  const badgeLabel =
-    aiMode === 'live'
-      ? 'GEMINI LIVE'
-      : aiMode === 'demo-fallback'
-        ? 'DEMO FALLBACK'
-        : aiMode === 'offline-demo'
-          ? 'OFFLINE DEMO'
-          : 'DEMO MODE';
+  const isLive = aiMode === 'live' || aiMode === 'live-guard';
 
-  const isLive = aiMode === 'live';
+  const badgeLabel = isLive
+    ? aiProvider === 'openrouter'
+      ? 'OPENROUTER LIVE'
+      : aiProvider === 'gemini'
+        ? 'GEMINI LIVE'
+        : 'AI LIVE'
+    : aiMode === 'demo-fallback'
+      ? 'DEMO FALLBACK'
+      : aiMode === 'offline-demo'
+        ? 'OFFLINE DEMO'
+        : 'DEMO MODE';
 
   return (
     <aside className="panel mentor-panel" aria-label="AI Lab Mentor">
@@ -68,9 +72,13 @@ export function MentorPanel({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
           <span>
             {isLive
-              ? 'Подключена живая модель Gemini (метод Сократа).'
+              ? aiProvider === 'openrouter'
+                ? 'Подключена живая модель OpenRouter (метод Сократа).'
+                : aiProvider === 'gemini'
+                  ? 'Подключена живая модель Gemini (метод Сократа).'
+                  : 'Подключена живая ИИ-модель (метод Сократа).'
               : aiMode === 'demo-fallback'
-                ? 'Живая модель Gemini временно недоступна — активен резервный сократический режим.'
+                ? 'Живая ИИ-модель временно недоступна — активен резервный сократический режим.'
                 : 'Демонстрационный режим: подготовленные сократические сценарии (без API-ключа).'}
           </span>
           <button

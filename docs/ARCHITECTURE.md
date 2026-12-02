@@ -12,7 +12,7 @@
    Управляет 6 фазами Guided Research, отбирает уникальные замеры в журнал и валидирует/формирует научные отчёты.
 3. **Verification & Security Gateway (Express Backend)**
    Отсекает попытки подмены системного промпта и prompt injection, ограничивает трафик и заново пересчитывает физику всех 8 установок для текущего состояния и замеров.
-4. **AI Learning Engine (Gemini API + Demo Fallback)**
+4. **AI Learning Engine (OpenRouter / Gemini + Demo Fallback)**
    Работает исключительно по проверенному серверному контексту, применяет метод Сократа и при любых сбоях внешнего API бесшовно переключается на локальный сценарный движок.
 
 ```text
@@ -24,7 +24,7 @@
                          │
             ┌────────────┴────────────┐
             ▼                         ▼
-    [Gemini Interactions]     [Demo Mentor Engine]
+   [OpenRouter / Gemini]      [Demo Mentor Engine]
       (при ошибке/таймауте ──────► fallback)
 ```
 

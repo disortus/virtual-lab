@@ -67,7 +67,7 @@ client/src/
 ### Связь с AI Lab Mentor (`services/mentorApi.js`, `MentorPanel.jsx`)
 - `requestMentor` намеренно удаляет `results` перед отправкой, отправляя только параметры, историю диалога (`<= 10`) и параметры замеров — расчёт остаётся за сервером.
 - При сетевой недоступности сервера включается локальный `offline-demo`.
-- В раскрываемой панели **«Контекст»** отображаются метаданные последнего ответа (`requestId`, `aiMode`, `model`, `fallbackReason`, `errorType`, `durationMs`).
+- В раскрываемой панели **«Контекст»** отображаются метаданные последнего ответа (`requestId`, `provider`, `aiMode`, `model`, `fallbackReason`, `errorType`, `durationMs`).
 
 ### Стили и типографика (`styles/`)
 - Токены палитры и адаптивной шкалы шрифтов (`tokens.css`), табличная вёрстка и медиа-правила (`layout.css`), общие элементы (`components.css`), печатная форма (`print.css`).

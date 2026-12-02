@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from './index.js';
-import { askMentor, classifyGeminiError, sanitizeErrorMessage } from './services/geminiService.js';
+import {
+  askMentor,
+  classifyGeminiError,
+  classifyProviderError,
+  getAiHealthInfo,
+  sanitizeErrorMessage,
+} from './services/aiMentorService.js';
 import { verifySimulationContext } from './services/physicsVerifier.js';
 
-// Force Demo Mode during unit tests without calling external Gemini API
+// Force Demo Mode during unit tests without calling external AI APIs
+delete process.env.OPENROUTER_API_KEY;
 delete process.env.GEMINI_API_KEY;
 
 async function startTestServer() {
@@ -270,9 +277,112 @@ test('classifyGeminiError accurately separates timeout, quota/rate limit, auth, 
   });
 
   assert.equal(
-    sanitizeErrorMessage('Request failed with AIzaSySecretToken123456 and ?key=mysecret'),
-    'Request failed with [REDACTED_KEY] and ?key=[REDACTED]'
+    sanitizeErrorMessage('Request failed with AIzaSySecretToken123456 and sk-or-v1-secret123456 and ?key=mysecret'),
+    'Request failed with [REDACTED_KEY] and [REDACTED_KEY] and ?key=[REDACTED]'
   );
+
+  const creditsErr = Object.assign(new Error('Insufficient credits'), { status: 402 });
+  assert.deepEqual(classifyProviderError(creditsErr, 'openrouter'), {
+    errorType: 'insufficient_credits',
+    fallbackReason: 'openrouter_insufficient_credits',
+    httpStatus: 402,
+  });
+});
+
+test('OpenRouter integration handles live replies, errors, key redaction, and health status', async () => {
+  const prevKey = process.env.OPENROUTER_API_KEY;
+  const prevModel = process.env.OPENROUTER_MODEL;
+  process.env.OPENROUTER_API_KEY = 'sk-or-v1-testkey1234567890';
+  process.env.OPENROUTER_MODEL = 'openrouter/free';
+
+  try {
+    const health = getAiHealthInfo();
+    assert.equal(health.aiMode, 'live');
+    assert.equal(health.provider, 'openrouter');
+    assert.equal(health.model, 'openrouter/free');
+
+    const warnings = [];
+    const mockLogger = {
+      info() {},
+      warn(msg) {
+        warnings.push(JSON.parse(msg));
+      },
+    };
+
+    const payload = {
+      endpointType: 'explain',
+      experimentId: 'ohms-law',
+      mode: 'guided',
+      phase: 'experiment',
+      action: 'explain_current_state',
+      message: '',
+      hypothesisChoice: '',
+      hypothesisReasoning: '',
+      conclusion: '',
+      recentActions: [],
+      history: [],
+      verifiedContext: verifySimulationContext('ohms-law', { voltage: 12, resistance: 20, circuitClosed: true }, []),
+      isInjectionAttempt: false,
+    };
+
+    let capturedRequest = null;
+    const liveRes = await askMentor(payload, {
+      logger: mockLogger,
+      fetchOverride: async (url, init) => {
+        capturedRequest = { url, init, body: JSON.parse(init.body) };
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return {
+              model: 'meta-llama/llama-3.3-70b-instruct:free',
+              choices: [
+                {
+                  message: {
+                    content: 'Ток сейчас равен 0.6 А. Что будет, если увеличить сопротивление вдвое?',
+                  },
+                },
+              ],
+            };
+          },
+        };
+      },
+    });
+
+    assert.equal(liveRes.aiMode, 'live');
+    assert.equal(liveRes.provider, 'openrouter');
+    assert.equal(liveRes.model, 'meta-llama/llama-3.3-70b-instruct:free');
+    assert.ok(liveRes.reply.includes('0.6 А'));
+    assert.equal(capturedRequest.url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(capturedRequest.init.headers.Authorization, 'Bearer sk-or-v1-testkey1234567890');
+    assert.equal(capturedRequest.body.messages[0].role, 'system');
+    assert.ok(capturedRequest.body.messages[1].content.includes('<verified_simulation_data>'));
+
+    const errRes = await askMentor(payload, {
+      logger: mockLogger,
+      fetchOverride: async () => ({
+        ok: false,
+        status: 401,
+        async json() {
+          return { error: { message: 'Invalid key sk-or-v1-leaked999' } };
+        },
+      }),
+    });
+
+    assert.equal(errRes.aiMode, 'demo-fallback');
+    assert.equal(errRes.provider, 'openrouter');
+    assert.equal(errRes.errorType, 'auth_error');
+    assert.equal(errRes.fallbackReason, 'openrouter_auth_error');
+    assert.equal(warnings.length, 1);
+    assert.equal(warnings[0].event, 'mentor.openrouter.fallback');
+    assert.ok(!JSON.stringify(warnings[0]).includes('sk-or-v1-leaked999'));
+    assert.ok(warnings[0].errorMessage.includes('[REDACTED_KEY]'));
+  } finally {
+    if (prevKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = prevKey;
+    if (prevModel === undefined) delete process.env.OPENROUTER_MODEL;
+    else process.env.OPENROUTER_MODEL = prevModel;
+  }
 });
 
 test('askMentor emits secret-free structured diagnostic logs on fallback and timeout', async () => {

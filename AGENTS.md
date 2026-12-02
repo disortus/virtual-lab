@@ -21,8 +21,8 @@
 | Слой | Стек |
 | --- | --- |
 | Frontend (`client/`) | React 18, React Router 6, Chart.js 4, Vite 5, JavaScript (ESM), CSS на токенах (`tokens.css`) |
-| Backend (`server/`) | Node.js `>= 20`, Express 4, `@google/genai` (Interactions API), `cors`, `dotenv`, `express-rate-limit` |
-| Тестирование | Встроенный `node --test` (`17` клиентских + `9` серверных = `26` тестов) |
+| Backend (`server/`) | Node.js `>= 20`, Express 4, OpenRouter Chat Completions (`fetch`, резервная совместимость с `@google/genai`), `cors`, `dotenv`, `express-rate-limit` |
+| Тестирование | Встроенный `node --test` (`17` клиентских + `10` серверных = `27` тестов) |
 | Хранение (текущая Beta) | `localStorage` браузера (`vsl_research_<experimentId>` и `vsl_reports_v1`) |
 | Деплой | Frontend → Vercel (`client/vercel.json`), Backend → Render (`render.yaml`) |
 
@@ -40,7 +40,7 @@
 1. **Simulation Engine (`client/src/simulations/`)** — 8 независимых физических модулей (`ohms-law`, `free-fall`, `projectile-motion`, `refraction`, `series-parallel`, `newtons-second-law`, `ideal-gas`, `wave-interference`), объединённых в `index.js`. Каждый модуль содержит чистую математику (`model.js`), описание и пресеты (`config.js`) и визуальный SVG/Canvas-стенд (`Stage.jsx`). Общие математические хелперы (`clamp`, `round`, `sanitizeNumber`, `degToRad`, `radToDeg`) лежат в `utils.js`.
 2. **Рабочее пространство и UI-контролы (`client/src/pages/ExperimentWorkspacePage.jsx`, `client/src/components/`)** — связывает выбранный эксперимент с интерактивным стендом, цифровыми приборами (`MeterReadout.jsx`), графиками Chart.js (`ScientificChart.jsx`) и едиными контролами `RangeSlider.jsx` (синхронизированный `<input type="range">` + `<input type="number">`).
 3. **Цикл исследования, измерения и отчёты (`client/src/features/research/`, `hooks/`, `services/`, `utils/`)** — `useResearchState.js` и `GuidedWorkflow.jsx` управляют 6 фазами исследования; `measurements.js` отвечает за каноническую дедупликацию и форматирование ячеек таблиц; `reportStorage.js` и `parameterFormatter.js` сохраняют, валидируют и оформляют 6-раздельные отчёты (с поддержкой печати в PDF через `print.css`).
-4. **Backend API и AI Lab Mentor (`server/src/`)** — Express-конвейер: security headers → CORS (`CLIENT_URL`) → JSON limit (`32kb`) → rate limit (`35 req/min`) → `mentorValidator.js` → `physicsVerifier.js` → `geminiService.js` / `demoMentorService.js`. Системный промпт (`mentorSystemPrompt.js`) хранится только на сервере.
+4. **Backend API и AI Lab Mentor (`server/src/`)** — Express-конвейер: security headers → CORS (`CLIENT_URL`) → JSON limit (`32kb`) → rate limit (`35 req/min`) → `mentorValidator.js` → `physicsVerifier.js` → `aiMentorService.js` (OpenRouter / legacy Gemini) / `demoMentorService.js`. Системный промпт (`mentorSystemPrompt.js`) хранится только на сервере.
 5. **Дизайн-система (`client/src/styles/`)** — стиль *Scientific Editorial / Blueprint*: фон `#F3F0E8`, бумага `#FFFFFF`, текст `#17212B`. Единый UI-акцент — `#315BE8` (кнопки, навигация, фокусы, контролы); `#EF8737` — только для физических явлений и предупреждений. Адаптивность проверяется на `1440×900` и `390×844` без горизонтального скролла (`scrollWidth <= innerWidth`).
 
 ---
@@ -65,7 +65,7 @@
 ### 4.4 Безопасность и надёжность AI Lab Mentor
 - Системный промпт существует только на сервере; клиентские поля `systemInstruction` / `system_instruction` отклоняются с кодом `400`.
 - Данные симуляции и ненадёжный ввод ученика разделяются XML-тегами (`<verified_simulation_data>`, `<recent_dialogue>`, `<untrusted_student_input>`), явные инъекции перехватывает `detectPromptInjection`.
-- Вызовы Gemini используют явный таймаут (`AbortController` + `GEMINI_TIMEOUT_MS`), ограниченные ретраи (`maxRetries: 1`), классификатор ошибок (`classifyGeminiError`), очистку секретов в логах (`sanitizeErrorMessage`) и автоматический переход на `demoMentorService.js` (включая сценарий `what_next`).
+- Вызовы внешней ИИ-модели (OpenRouter по умолчанию через `OPENROUTER_API_KEY` или Gemini при наличии `GEMINI_API_KEY`) используют явный таймаут (`AbortController` + `OPENROUTER_TIMEOUT_MS` / `GEMINI_TIMEOUT_MS`), классификатор ошибок (`classifyProviderError`), очистку секретов в логах (`sanitizeErrorMessage`) и автоматический переход на `demoMentorService.js` (включая сценарий `what_next`).
 
 ---
 
@@ -92,7 +92,7 @@
 Обе команды должны завершаться с кодом `0`:
 ```bash
 npm run build   # Production-сборка client/dist (Vite)
-npm test        # 17 клиентских + 9 серверных тестов
+npm test        # 17 клиентских + 10 серверных тестов
 ```
 При изменениях в UI дополнительно проверяйте приложение в живом браузере на Desktop (`1440×900`) и Mobile (`390×844`) — без ошибок в консоли и горизонтальной прокрутки.
 

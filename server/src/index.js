@@ -4,6 +4,7 @@ import cors from 'cors';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import mentorRoutes from './routes/mentorRoutes.js';
+import { getAiHealthInfo } from './services/aiMentorService.js';
 
 export function createApp() {
   const app = express();
@@ -34,12 +35,7 @@ export function createApp() {
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/health', (req, res) => {
-    const hasKey = Boolean((process.env.GEMINI_API_KEY || '').trim());
-    res.json({
-      status: 'ok',
-      aiMode: hasKey ? 'live' : 'demo',
-      model: hasKey ? (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim() : 'demo-scenario-engine',
-    });
+    res.json(getAiHealthInfo());
   });
 
   app.use('/api/mentor', mentorRoutes);
@@ -67,9 +63,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
   const port = Number(process.env.PORT) || 5000;
   const app = createApp();
   app.listen(port, () => {
-    const hasKey = Boolean((process.env.GEMINI_API_KEY || '').trim());
+    const health = getAiHealthInfo();
     console.log(
-      `Virtual Science Lab server listening on http://localhost:${port} (AI mode: ${hasKey ? 'LIVE' : 'DEMO'})`
+      `Virtual Science Lab server listening on http://localhost:${port} (AI mode: ${health.aiMode.toUpperCase()}, provider: ${health.provider}, model: ${health.model})`
     );
   });
 }

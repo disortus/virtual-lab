@@ -1,5 +1,5 @@
 import { validateMentorPayload } from '../validators/mentorValidator.js';
-import { askMentor } from '../services/geminiService.js';
+import { askMentor } from '../services/aiMentorService.js';
 
 function createMentorHandler(endpointType) {
   return async function handleMentorRequest(req, res, next) {

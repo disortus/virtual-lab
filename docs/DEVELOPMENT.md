@@ -16,8 +16,8 @@ npm run dev:client   # Vite на http://localhost:5173
 
 **Полезные нюансы окружения:**
 - **Открывайте в браузере именно `http://localhost:5173`**: по умолчанию CORS на сервере (`CLIENT_URL`) разрешает `localhost:5173`, а обращение через `http://127.0.0.1:5173` без добавления в `CLIENT_URL` будет отклонено сервером.
-- **Переменные `server/.env` (или корневого `.env`):** `PORT` (`5000`), `CLIENT_URL` (`http://localhost:5173`), `GEMINI_API_KEY` (опционально — без него сразу работает Demo Mode), `GEMINI_MODEL` (`gemini-3.8-flash`), `GEMINI_TIMEOUT_MS` (`20000`).
-- **Скрипты проверки:** `npm run build` (сборка `client/dist/`) и `npm test` (`17` клиентских + `9` серверных тестов).
+- **Переменные `server/.env` (или корневого `.env`):** `PORT` (`5000`), `CLIENT_URL` (`http://localhost:5173`), `OPENROUTER_API_KEY` (опционально — без ключей сразу работает Demo Mode), `OPENROUTER_MODEL` (`openrouter/free`), `OPENROUTER_TIMEOUT_MS` (`20000`), либо резервный `GEMINI_API_KEY`.
+- **Скрипты проверки:** `npm run build` (сборка `client/dist/`) и `npm test` (`17` клиентских + `10` серверных тестов).
 
 ---
 

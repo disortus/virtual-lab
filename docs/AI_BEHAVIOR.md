@@ -27,7 +27,7 @@
 | --- | --- |
 | **Подмена системного промпта с клиента** | Инструкция хранится только на сервере; наличие полей `systemInstruction` / `system_instruction` сразу даёт `HTTP 400` |
 | **Фальсификация показаний приборов** | Клиент удаляет `results` до отправки; `physicsVerifier.js` пересчитывает физику с нуля из валидированных параметров |
-| **Prompt Injection в чате, гипотезе или выводе** | Изоляция данных XML-тегами (`<verified_simulation_data>`, `<recent_dialogue>`, `<untrusted_student_input>`) + локальный перехват `detectPromptInjection` до обращения к Gemini |
+| **Prompt Injection в чате, гипотезе или выводе** | Изоляция данных XML-тегами (`<verified_simulation_data>`, `<recent_dialogue>`, `<untrusted_student_input>`) + локальный перехват `detectPromptInjection` до обращения к внешней ИИ-модели |
 | **Выполнение произвольных действий / кода** | У модели отключены инструменты (function calling / code execution) и история диалога жестко ограничена (`<= 10` реплик, `<= 1000` символов) |
 | **Утечка API-ключей или DoS** | `rateLimit` (`35 req/min`), лимит тела `32kb`, маскирование ключей в логах (`sanitizeErrorMessage`) |
 
@@ -36,7 +36,7 @@
 ## 3. Политика честной деградации (Transparency)
 
 Интерфейс никогда не маскирует демонстрационный движок под живую LLM — бейдж статуса в `MentorPanel` всегда отражает реальный источник ответа:
-- `GEMINI LIVE` (`live`) — ответ получен от модели Gemini.
-- `DEMO MODE` (`demo`) — сервер работает без `GEMINI_API_KEY` на сценарном движке (`demoMentorService.js`).
-- `DEMO FALLBACK` (`demo-fallback`) — ключ настроен, но внешний запрос не прошёл (таймаут, квота 429, ошибка сети/API); точная причина фиксируется в серверном JSON-логе и в раскрываемой панели `Контекст`.
+- `OPENROUTER LIVE` / `GEMINI LIVE` (`live`) — ответ получен от внешней модели (OpenRouter или Gemini).
+- `DEMO MODE` (`demo`) — сервер работает без API-ключа (`OPENROUTER_API_KEY` / `GEMINI_API_KEY`) на сценарном движке (`demoMentorService.js`).
+- `DEMO FALLBACK` (`demo-fallback`) — ключ настроен, но внешний запрос не прошёл (таймаут, нехватка кредитов 402, квота 429, ошибка сети/API); точная причина фиксируется в серверном JSON-логе и в раскрываемой панели `Контекст`.
 - `OFFLINE DEMO` (`offline-demo`) — сервер недоступен по сети; браузер честно отвечает локальной подсказкой.

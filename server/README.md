@@ -1,6 +1,6 @@
 # Backend (`server/`) — Virtual Science Lab
 
-Express-сервер для AI Lab Mentor на **Node.js >= 20**: валидация входящих данных, независимый пересчёт физики, интеграция с Google Gemini (`@google/genai`) и резервный Demo-движок.
+Express-сервер для AI Lab Mentor на **Node.js >= 20**: валидация входящих данных, независимый пересчёт физики, интеграция с **OpenRouter** (`OPENROUTER_API_KEY`) и резервной совместимостью с Google Gemini (`@google/genai`), а также встроенный Demo-движок.
 
 ---
 
@@ -9,7 +9,7 @@ Express-сервер для AI Lab Mentor на **Node.js >= 20**: валидац
 ```text
 server/src/
 ├── index.js                         # createApp(), security headers, CORS, 32kb JSON limit, /api/health
-├── mentor.test.js                   # 9 тестов API, валидации, физики, классификации ошибок и логов
+├── mentor.test.js                   # 10 тестов API, валидации, физики, OpenRouter/Gemini диагностики и логов
 ├── middleware/rateLimit.js          # 35 запросов в минуту на /api/mentor/*
 ├── routes/mentorRoutes.js           # POST /explain, /chat, /analyze
 ├── controllers/mentorController.js  # validateMentorPayload -> askMentor
@@ -17,7 +17,8 @@ server/src/
 ├── prompts/mentorSystemPrompt.js    # Серверный системный промпт метода Сократа
 └── services/
     ├── physicsVerifier.js           # Пересчёт всех 8 экспериментов на бэкенде
-    ├── geminiService.js             # Interactions API, AbortController, классификация ошибок и логи
+    ├── aiMentorService.js           # OpenRouter Chat Completions + legacy Gemini, AbortController, диагностика
+    ├── geminiService.js             # Реэкспорт для обратной совместимости
     └── demoMentorService.js         # Сценарный Demo-движок (включая buildWhatNextSuggestion)
 ```
 
@@ -33,7 +34,7 @@ server/src/
    - очищает и режет текст (`message` до 1000 символов, `hypothesisReasoning` до 1000, `conclusion` до 1200, `history` до 10 реплик, `recentActions` до 10 записей);
    - выставляет флаг `isInjectionAttempt` через `detectPromptInjection`;
    - вызывает `verifySimulationContext` (пересчёт параметров и до `8` замеров).
-5. `askMentor(data)` выбирает ветку исполнения: локальный перехват инъекции (`live-guard`/`demo`), режим без ключа (`demo`), вызов Gemini API (`live`) или аварийный переход (`demo-fallback`).
+5. `askMentor(data)` выбирает ветку исполнения: локальный перехват инъекции (`live-guard`/`demo`), режим без ключа (`demo`), вызов OpenRouter / Gemini API (`live`) или аварийный переход (`demo-fallback`).
 
 ---
 
@@ -45,7 +46,8 @@ server/src/
 {
   "status": "ok",
   "aiMode": "live | demo",
-  "model": "gemini-3.8-flash | demo-scenario-engine"
+  "provider": "openrouter | gemini | demo",
+  "model": "openrouter/free | gemini-3.8-flash | demo-scenario-engine"
 }
 ```
 
@@ -72,10 +74,11 @@ server/src/
 {
   "reply": "Текст ответа наставника...",
   "aiMode": "live | demo | demo-fallback | live-guard",
-  "model": "gemini-3.8-flash | demo-scenario-engine",
+  "provider": "openrouter | gemini | demo",
+  "model": "openrouter/free | demo-scenario-engine",
   "requestId": "6dcf2909",
   "durationMs": 412,
-  "fallbackReason": "gemini_timeout",
+  "fallbackReason": "openrouter_timeout",
   "errorType": "timeout",
   "verifiedContext": {
     "experimentId": "ideal-gas",
@@ -91,17 +94,18 @@ server/src/
 
 ---
 
-## 4. Серверная физика и интеграция с Gemini
+## 4. Серверная физика и интеграция с OpenRouter / Gemini
 
 - **Пересчёт физики (`physicsVerifier.js`):** содержит спецификации `EXPERIMENT_SPECS` для всех 8 экспериментов с идентичными клиенту формулами, границами и точностью округления.
-- **Вызов Gemini (`geminiService.js`):**
-  - Используется `client.interactions.create` (`store: false`, `generation_config: { thinking_level: 'low' }`).
+- **Вызов OpenRouter / Gemini (`aiMentorService.js`):**
+  - При наличии `OPENROUTER_API_KEY` запросы отправляются на OpenRouter (`https://openrouter.ai/api/v1/chat/completions`, по умолчанию модель `openrouter/free`).
+  - Если `OPENROUTER_API_KEY` не задан, но задан `GEMINI_API_KEY`, используется резервный клиент `@google/genai` (`interactions.create`).
   - Контекст оборачивается в `<verified_simulation_data>`, `<recent_dialogue>`, `<untrusted_student_input>`.
-  - Передаётся `AbortController` (`controller.signal` в `fetchOptions`) и явные `{ timeout: timeoutMs, maxRetries: 1 }`, чтобы SDK не зависал на скрытых 30-секундных ретраях. Таймер всегда очищается в `finally`.
-- **Классификация сбоев (`classifyGeminiError`) и логи:**
-  - Выделяются категории: `timeout` (`gemini_timeout`), `quota_rate_limit` (429 → `gemini_quota_or_rate_limit`), `auth_error` (401/403 → `gemini_auth_error`), `invalid_request` (400/404 → `gemini_invalid_request`), `empty_response`, `network_error`, `api_error` (5xx).
-  - Логи пишутся в структурированном JSON (`event`, `requestId`, `experimentId`, `action`, `model`, `durationMs`, `httpStatus`, `errorType`, `fallbackReason`, `contextChars`, `promptChars`, `historyCount`, `measurementsCount`).
-  - `sanitizeErrorMessage` вырезает любые ключи (`AIza...`, `?key=...`, `Bearer ...`) перед записью в лог.
+  - Передаётся `AbortController` (`controller.signal`), чтобы запрос гарантированно прерывался по таймауту. Таймер всегда очищается в `finally`.
+- **Классификация сбоев (`classifyProviderError`) и логи:**
+  - Выделяются категории: `timeout`, `insufficient_credits` (402), `quota_rate_limit` (429), `auth_error` (401/403), `invalid_request` (400/404), `empty_response`, `network_error`, `api_error` (5xx).
+  - Логи пишутся в структурированном JSON (`event`, `requestId`, `provider`, `experimentId`, `action`, `model`, `durationMs`, `httpStatus`, `errorType`, `fallbackReason`, `contextChars`, `promptChars`, `historyCount`, `measurementsCount`).
+  - `sanitizeErrorMessage` вырезает любые ключи (`sk-or-...`, `AIza...`, `?key=...`, `Bearer ...`) перед записью в лог.
 - **Demo Engine (`demoMentorService.js`):** при отсутствии ключа или сбое формирует сократический ответ под конкретный эксперимент, включая `buildWhatNextSuggestion` для действия `what_next`.
 
 ---
@@ -112,14 +116,16 @@ server/src/
 | --- | --- | --- |
 | `PORT` | `5000` | Порт Express-сервера |
 | `CLIENT_URL` | `http://localhost:5173` | Разрешённые origin для CORS (через запятую или `*`) |
-| `GEMINI_API_KEY` | пусто | Ключ Gemini API; если не задан — `DEMO MODE` |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Модель Gemini Interactions API |
-| `GEMINI_TIMEOUT_MS` | `20000` | Таймаут обращения к Gemini API (мс) |
+| `OPENROUTER_API_KEY` | пусто | Основной ключ OpenRouter; если ключи не заданы — `DEMO MODE` |
+| `OPENROUTER_MODEL` | `openrouter/free` | Модель OpenRouter (например `openrouter/free`, `google/gemini-2.5-flash`) |
+| `OPENROUTER_TIMEOUT_MS` | `20000` | Таймаут обращения к внешнему AI API (мс) |
+| `GEMINI_API_KEY` | пусто | Опциональный резервный ключ Gemini API |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Модель при использовании Gemini API |
 
 ```bash
 npm --prefix server run dev     # Запуск с node --watch
 npm --prefix server start       # Production-запуск
-npm --prefix server test        # 9 тестов API, валидации, физики и диагностики
+npm --prefix server test        # 10 тестов API, валидации, физики и диагностики
 ```
 
 Конфигурация для Render описана в [../render.yaml](../render.yaml).

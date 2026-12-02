@@ -12,21 +12,21 @@
 
 ```bash
 npm run install:all
-npm run dev:server   # Backend API на http://localhost:5000 (без GEMINI_API_KEY работает в Demo Mode)
+npm run dev:server   # Backend API на http://localhost:5000 (без OPENROUTER_API_KEY / GEMINI_API_KEY работает в Demo Mode)
 npm run dev:client   # Frontend SPA на http://localhost:5173
 ```
 
 Сборка и тесты:
 ```bash
 npm run build        # Production-сборка client/dist
-npm test             # 17 unit-тестов клиента + 9 тестов API/безопасности сервера
+npm test             # 17 unit-тестов клиента + 10 тестов API/безопасности сервера
 ```
 
 ---
 
 ## Деплой
 
-- **Backend (Render):** конфигурация в [render.yaml](render.yaml) (`Root Directory = server`, `Health = /api/health`). Переменные: `GEMINI_API_KEY` (опционально), `GEMINI_MODEL=gemini-3.8-flash`, `GEMINI_TIMEOUT_MS=20000`, `CLIENT_URL`.
+- **Backend (Render):** конфигурация в [render.yaml](render.yaml) (`Root Directory = server`, `Health = /api/health`). Переменные: `OPENROUTER_API_KEY` (опционально), `OPENROUTER_MODEL=openrouter/free`, `OPENROUTER_TIMEOUT_MS=20000`, `CLIENT_URL`.
 - **Frontend (Vercel):** `Root Directory = client` (SPA fallback в [client/vercel.json](client/vercel.json)), переменная `VITE_API_URL`.
 
 ---
@@ -37,7 +37,7 @@ npm test             # 17 unit-тестов клиента + 9 тестов API/
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | Правила разработки, инварианты качества и Git-дисциплина для тимейтов и AI-агентов |
 | [client/README.md](client/README.md) | Внутреннее устройство Frontend: маршруты SPA, симуляции, цикл исследования, отчёты |
-| [server/README.md](server/README.md) | Логика Backend, контракты REST API, серверный пересчёт физики, диагностика Gemini |
+| [server/README.md](server/README.md) | Логика Backend, контракты REST API, серверный пересчёт физики, диагностика OpenRouter / Gemini |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Сквозная архитектура данных и границы подсистем |
 | [docs/AI_BEHAVIOR.md](docs/AI_BEHAVIOR.md) | Педагогика метода Сократа, модель угроз и защита от prompt injection |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Онбординг разработчика, настройка окружения и гайд добавления эксперимента |

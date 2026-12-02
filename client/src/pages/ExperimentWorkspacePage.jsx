@@ -42,6 +42,7 @@ export function ExperimentWorkspacePage() {
   const [recentActions, setRecentActions] = useState([]);
 
   const [aiMode, setAiMode] = useState('demo');
+  const [aiProvider, setAiProvider] = useState(null);
   const [messages, setMessages] = useState([]);
   const [mentorLoading, setMentorLoading] = useState(false);
   const [mentorError, setMentorError] = useState('');
@@ -100,6 +101,7 @@ export function ExperimentWorkspacePage() {
   useEffect(() => {
     fetchMentorHealth().then((health) => {
       if (health?.aiMode) setAiMode(health.aiMode);
+      if (health?.provider) setAiProvider(health.provider);
     });
   }, []);
 
@@ -181,8 +183,10 @@ export function ExperimentWorkspacePage() {
     try {
       const response = await requestMentor(endpointType, buildMentorPayload(extra));
       if (response.aiMode) setAiMode(response.aiMode);
+      if (response.provider) setAiProvider(response.provider);
       setLastMentorMeta({
         requestId: response.requestId || null,
+        provider: response.provider || null,
         aiMode: response.aiMode || null,
         model: response.model || null,
         fallbackReason: response.fallbackReason || null,
@@ -1086,6 +1090,7 @@ export function ExperimentWorkspacePage() {
             experimentTitle={experiment.title}
             mode={mode}
             aiMode={aiMode}
+            aiProvider={aiProvider}
             messages={messages}
             loading={mentorLoading}
             error={mentorError}
