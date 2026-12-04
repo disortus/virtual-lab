@@ -254,16 +254,21 @@ ${studentSection}
 }
 
 function extractOpenRouterText(data) {
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content === 'string') {
+  const choice = data?.choices?.[0];
+  const content = choice?.message?.content;
+  if (typeof content === 'string' && content.trim()) {
     return content.trim();
   }
   if (Array.isArray(content)) {
-    return content
-      .filter((item) => item?.type === 'text' && typeof item.text === 'string')
+    const joined = content
+      .filter((item) => typeof item?.text === 'string' && (!item.type || item.type === 'text' || item.type === 'output_text'))
       .map((item) => item.text)
       .join('\n')
       .trim();
+    if (joined) return joined;
+  }
+  if (typeof choice?.text === 'string' && choice.text.trim()) {
+    return choice.text.trim();
   }
   return '';
 }
@@ -302,7 +307,24 @@ function logMentorEvent(logger, level, event, fields) {
   }
 }
 
-async function callOpenRouter(promptInput, config, signal, fetchFn) {
+async function executeOpenRouterRequest(promptInput, config, signal, fetchFn, requestOptions = {}) {
+  const body = {
+    model: config.model,
+    messages: [
+      { role: 'system', content: MENTOR_SYSTEM_PROMPT },
+      { role: 'user', content: promptInput },
+    ],
+    temperature: 0.4,
+    max_tokens: requestOptions.maxTokens ?? 2048,
+  };
+
+  if (requestOptions.includeReasoningConfig !== false) {
+    body.reasoning = {
+      effort: 'low',
+      exclude: true,
+    };
+  }
+
   const res = await fetchFn(config.baseUrl || DEFAULT_OPENROUTER_URL, {
     method: 'POST',
     headers: {
@@ -311,15 +333,7 @@ async function callOpenRouter(promptInput, config, signal, fetchFn) {
       'HTTP-Referer': config.siteUrl || 'http://localhost:5173',
       'X-Title': config.appName || 'Virtual Science Lab',
     },
-    body: JSON.stringify({
-      model: config.model,
-      messages: [
-        { role: 'system', content: MENTOR_SYSTEM_PROMPT },
-        { role: 'user', content: promptInput },
-      ],
-      temperature: 0.4,
-      max_tokens: 600,
-    }),
+    body: JSON.stringify(body),
     signal,
   });
 
@@ -341,13 +355,43 @@ async function callOpenRouter(promptInput, config, signal, fetchFn) {
 
   const text = extractOpenRouterText(data);
   if (!text) {
-    throw new Error('Empty response from OpenRouter API');
+    const upstreamModel = data?.model || config.model;
+    const finishReason = data?.choices?.[0]?.finish_reason || 'unknown';
+    const err = new Error(
+      `Empty response from OpenRouter API (model=${upstreamModel}, finish_reason=${finishReason})`
+    );
+    err.isEmptyResponse = true;
+    err.finishReason = finishReason;
+    throw err;
   }
 
   return {
     text,
     model: data?.model || config.model,
   };
+}
+
+async function callOpenRouter(promptInput, config, signal, fetchFn) {
+  try {
+    return await executeOpenRouterRequest(promptInput, config, signal, fetchFn, {
+      maxTokens: 2048,
+      includeReasoningConfig: true,
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+
+    const isReasoningParamError = err?.status === 400 && /reasoning/i.test(String(err?.message || ''));
+    const shouldRetryEmpty = Boolean(err?.isEmptyResponse);
+
+    if (!isReasoningParamError && !shouldRetryEmpty) {
+      throw err;
+    }
+
+    return executeOpenRouterRequest(promptInput, config, signal, fetchFn, {
+      maxTokens: shouldRetryEmpty && err.finishReason === 'length' ? 3072 : 2048,
+      includeReasoningConfig: !isReasoningParamError,
+    });
+  }
 }
 
 async function callGemini(promptInput, config, signal, timeoutMs, client) {

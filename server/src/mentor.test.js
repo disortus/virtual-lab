@@ -357,6 +357,46 @@ test('OpenRouter integration handles live replies, errors, key redaction, and he
     assert.equal(capturedRequest.init.headers.Authorization, 'Bearer sk-or-v1-testkey1234567890');
     assert.equal(capturedRequest.body.messages[0].role, 'system');
     assert.ok(capturedRequest.body.messages[1].content.includes('<verified_simulation_data>'));
+    assert.ok(capturedRequest.body.max_tokens >= 2048);
+    assert.deepEqual(capturedRequest.body.reasoning, { effort: 'low', exclude: true });
+
+    let retryCalls = 0;
+    let secondCallMaxTokens = 0;
+    const retryRes = await askMentor(payload, {
+      logger: mockLogger,
+      fetchOverride: async (_url, init) => {
+        retryCalls += 1;
+        const parsedBody = JSON.parse(init.body);
+        if (retryCalls === 1) {
+          return {
+            ok: true,
+            status: 200,
+            async json() {
+              return {
+                model: 'deepseek/deepseek-r1:free',
+                choices: [{ finish_reason: 'length', message: { content: '', reasoning: 'Thinking...' } }],
+              };
+            },
+          };
+        }
+        secondCallMaxTokens = parsedBody.max_tokens;
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return {
+              model: 'google/gemma-3-27b-it:free',
+              choices: [{ finish_reason: 'stop', message: { content: 'Что произойдёт с током при R = 40 Ом?' } }],
+            };
+          },
+        };
+      },
+    });
+    assert.equal(retryCalls, 2);
+    assert.equal(secondCallMaxTokens, 3072);
+    assert.equal(retryRes.aiMode, 'live');
+    assert.equal(retryRes.model, 'google/gemma-3-27b-it:free');
+    assert.ok(retryRes.reply.includes('40 Ом'));
 
     const errRes = await askMentor(payload, {
       logger: mockLogger,
@@ -377,6 +417,25 @@ test('OpenRouter integration handles live replies, errors, key redaction, and he
     assert.equal(warnings[0].event, 'mentor.openrouter.fallback');
     assert.ok(!JSON.stringify(warnings[0]).includes('sk-or-v1-leaked999'));
     assert.ok(warnings[0].errorMessage.includes('[REDACTED_KEY]'));
+
+    const emptyRes = await askMentor(payload, {
+      logger: mockLogger,
+      fetchOverride: async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            model: 'some/free-reasoning-model',
+            choices: [{ finish_reason: 'length', message: { content: null } }],
+          };
+        },
+      }),
+    });
+    assert.equal(emptyRes.aiMode, 'demo-fallback');
+    assert.equal(emptyRes.errorType, 'empty_response');
+    assert.equal(emptyRes.fallbackReason, 'openrouter_empty_response');
+    assert.ok(warnings[1].errorMessage.includes('some/free-reasoning-model'));
+    assert.ok(warnings[1].errorMessage.includes('finish_reason=length'));
   } finally {
     if (prevKey === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = prevKey;
