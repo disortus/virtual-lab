@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { calculateNewtonsSecondLaw } from './model.js';
 import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
 import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
+import { STAGE_COLORS, StageTelemetryCard } from '../components/SvgPrimitives.jsx';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
 
 export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
@@ -172,22 +173,24 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
         ) : null}
 
         {/* Telemetry Box */}
-        <g transform="translate(436, 18)">
-          <rect width="208" height="90" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="1.3" />
-          <rect width="208" height="22" fill="#17212B" />
-          <text x="10" y="15" fontSize="10" fontFamily="IBM Plex Mono" fill="#FFFFFF" fontWeight="600">
-            ДИНАМИКА ТЕЛЕЖКИ
-          </text>
-          <text x="10" y="40" fontSize="11" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-            a = {full.acceleration} м/с²
-          </text>
-          <text x="10" y="59" fontSize="11" fontFamily="IBM Plex Mono" fill="#315BE8">
-            s = {live.displacement} м · v = {live.velocity} м/с
-          </text>
-          <text x="10" y="77" fontSize="10.5" fontFamily="IBM Plex Mono" fill={full.isMoving ? '#505862' : '#B55610'}>
-            {full.isMoving ? `Время до 50 м: ${full.timeToEnd} с` : 'Покой: F_тяги ≤ F_тр'}
-          </text>
-        </g>
+        <StageTelemetryCard
+          x={436}
+          y={18}
+          width={208}
+          height={90}
+          rowStartY={40}
+          rowGap={18.5}
+          title="ДИНАМИКА ТЕЛЕЖКИ"
+          rows={[
+            { text: `a = ${full.acceleration} м/с²`, weight: '600' },
+            { text: `s = ${live.displacement} м · v = ${live.velocity} м/с`, color: STAGE_COLORS.blue },
+            {
+              text: full.isMoving ? `Время до 50 м: ${full.timeToEnd} с` : 'Покой: F_тяги ≤ F_тр',
+              fontSize: '10.5',
+              color: full.isMoving ? STAGE_COLORS.secondary : STAGE_COLORS.orangeDark,
+            },
+          ]}
+        />
       </SvgStageCanvas>
 
       <StageToolbar

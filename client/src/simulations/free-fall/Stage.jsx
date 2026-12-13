@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { calculateFreeFall } from './model.js';
 import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
 import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
+import { STAGE_COLORS, StageTelemetryCard } from '../components/SvgPrimitives.jsx';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
 
 const PLANETS = [
@@ -135,28 +136,24 @@ export function FreeFallStage({ params, onLiveStateChange }) {
         ) : null}
 
         {/* Live Telemetry & Initial vs Final Comparison Card (Right) */}
-        <g transform="translate(425, 22)">
-          <rect width="218" height="126" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="1.4" />
-          <rect width="218" height="24" fill="#17212B" />
-          <text x="10" y="16" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#FFFFFF" fontWeight="600">
-            ТЕЛЕМЕТРИЯ И СРАВНЕНИЕ
-          </text>
-          <text x="10" y="43" fontSize="11.5" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-            t = {liveState.time} / {fullState.totalTime} с
-          </text>
-          <text x="10" y="62" fontSize="11.5" fontFamily="IBM Plex Mono" fill="#17212B">
-            h: {params.height} м → {liveState.currentHeight} м
-          </text>
-          <text x="10" y="81" fontSize="11.5" fontFamily="IBM Plex Mono" fill="#315BE8" fontWeight="600">
-            v: 0 → {liveState.velocity} м/с
-          </text>
-          <text x="10" y="100" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#505862">
-            v_уд = {fullState.impactVelocity} м/с
-          </text>
-          <text x="10" y="117" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#505862">
-            g = {params.gravity} м/с²
-          </text>
-        </g>
+        <StageTelemetryCard
+          x={425}
+          y={22}
+          width={218}
+          height={126}
+          headerHeight={24}
+          strokeWidth={1.4}
+          rowStartY={43}
+          rowGap={19}
+          title="ТЕЛЕМЕТРИЯ И СРАВНЕНИЕ"
+          rows={[
+            { text: `t = ${liveState.time} / ${fullState.totalTime} с`, fontSize: '11.5', weight: '600' },
+            { text: `h: ${params.height} м → ${liveState.currentHeight} м`, fontSize: '11.5' },
+            { text: `v: 0 → ${liveState.velocity} м/с`, fontSize: '11.5', color: STAGE_COLORS.blue, weight: '600' },
+            { text: `v_уд = ${fullState.impactVelocity} м/с`, fontSize: '10.5', color: STAGE_COLORS.secondary },
+            { text: `g = ${params.gravity} м/с²`, fontSize: '10.5', color: STAGE_COLORS.secondary },
+          ]}
+        />
 
         {/* Planet Gravity Comparison Table on Stage */}
         <g transform="translate(425, 166)">

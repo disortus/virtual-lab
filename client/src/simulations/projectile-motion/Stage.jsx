@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { calculateProjectile, generateProjectileTrajectory } from './model.js';
 import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
 import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
+import { STAGE_COLORS, StageTelemetryCard } from '../components/SvgPrimitives.jsx';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
 
 export function ProjectileStage({ params, measurements = [], onLiveStateChange }) {
@@ -146,22 +147,20 @@ export function ProjectileStage({ params, measurements = [], onLiveStateChange }
         <circle cx={projX} cy={projY} r="7.5" fill="#EF8737" stroke="#17212B" strokeWidth="2" />
 
         {/* Telemetry Box */}
-        <g transform="translate(442, 16)">
-          <rect width="204" height="88" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="1.3" />
-          <rect width="204" height="22" fill="#17212B" />
-          <text x="10" y="15" fontSize="10" fontFamily="IBM Plex Mono" fill="#FFFFFF" fontWeight="600">
-            ВЕКТОР СКОРОСТИ v(t)
-          </text>
-          <text x="10" y="38" fontSize="11" fontFamily="IBM Plex Mono" fill="#17212B">
-            t = {live.time} / {full.flightTime} с
-          </text>
-          <text x="10" y="56" fontSize="11" fontFamily="IBM Plex Mono" fill="#315BE8" fontWeight="600">
-            vx = {live.vx} м/с · vy = {live.vy} м/с
-          </text>
-          <text x="10" y="75" fontSize="11" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-            |v| = {live.speed} м/с
-          </text>
-        </g>
+        <StageTelemetryCard
+          x={442}
+          y={16}
+          width={204}
+          height={88}
+          rowStartY={38}
+          rowGap={18.5}
+          title="ВЕКТОР СКОРОСТИ v(t)"
+          rows={[
+            { text: `t = ${live.time} / ${full.flightTime} с` },
+            { text: `vx = ${live.vx} м/с · vy = ${live.vy} м/с`, color: STAGE_COLORS.blue, weight: '600' },
+            { text: `|v| = ${live.speed} м/с`, weight: '600' },
+          ]}
+        />
       </SvgStageCanvas>
 
       <StageToolbar
