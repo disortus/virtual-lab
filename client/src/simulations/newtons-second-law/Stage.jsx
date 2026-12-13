@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { calculateNewtonsSecondLaw } from './model.js';
 import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
+import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
 
 export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
@@ -33,20 +34,12 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
   const meterTicks = [0, 10, 20, 30, 40, 50];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-      <svg
+    <StageShell>
+      <SvgStageCanvas
         viewBox="0 0 660 340"
-        role="img"
-        aria-label={`Динамическая тележка массой ${params.mass} кг, тяга ${params.appliedForce} Н, трение ${params.frictionForce} Н, ускорение ${full.acceleration} м/с²`}
-        className="grid-surface"
-        style={{
-          width: '100%',
-          height: 'auto',
-          border: '1px solid var(--border-strong)',
-          borderRadius: '2px',
-        }}
+        ariaLabel={`Динамическая тележка массой ${params.mass} кг, тяга ${params.appliedForce} Н, трение ${params.frictionForce} Н, ускорение ${full.acceleration} м/с²`}
+        title="Стенд второго закона Ньютона"
       >
-        <title>Стенд второго закона Ньютона</title>
 
         {/* Calibrated Track & Friction Surface */}
         <rect x="44" y={railY} width="572" height="24" fill="#EAE5D9" stroke="#17212B" strokeWidth="1.5" />
@@ -195,25 +188,27 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
             {full.isMoving ? `Время до 50 м: ${full.timeToEnd} с` : 'Покой: F_тяги ≤ F_тр'}
           </text>
         </g>
-      </svg>
+      </SvgStageCanvas>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button type="button" className="btn btn--primary btn--sm" disabled={!full.isMoving} onClick={handlePlayPause}>
-            {running ? <PauseIcon /> : <PlayIcon />}
-            {running ? 'Пауза' : live.isFinished ? 'Повторить разгон' : elapsedTime > 0 ? 'Продолжить' : 'Запустить движение'}
-          </button>
-          <button type="button" className="btn btn--sm" onClick={handleReset}>
-            <ResetIcon />
-            Сброс
-          </button>
-        </div>
-        <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
-          {full.isMoving
+      <StageToolbar
+        controls={
+          <>
+            <button type="button" className="btn btn--primary btn--sm" disabled={!full.isMoving} onClick={handlePlayPause}>
+              {running ? <PauseIcon /> : <PlayIcon />}
+              {running ? 'Пауза' : live.isFinished ? 'Повторить разгон' : elapsedTime > 0 ? 'Продолжить' : 'Запустить движение'}
+            </button>
+            <button type="button" className="btn btn--sm" onClick={handleReset}>
+              <ResetIcon />
+              Сброс
+            </button>
+          </>
+        }
+        note={
+          full.isMoving
             ? 'Размер тележки масштабируется по массе m'
-            : 'Увеличьте F_тяги выше F_тр, чтобы сдвинуть тележку'}
-        </span>
-      </div>
-    </div>
+            : 'Увеличьте F_тяги выше F_тр, чтобы сдвинуть тележку'
+        }
+      />
+    </StageShell>
   );
 }

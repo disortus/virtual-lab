@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { calculateProjectile, generateProjectileTrajectory } from './model.js';
 import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
+import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
 
 export function ProjectileStage({ params, measurements = [], onLiveStateChange }) {
@@ -60,20 +61,11 @@ export function ProjectileStage({ params, measurements = [], onLiveStateChange }
   const gridFractions = [0.25, 0.5, 0.75, 1];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-      <svg
-        viewBox="0 0 660 365"
-        role="img"
-        aria-label={`Баллистическая траектория под углом ${params.angle}° со скоростью ${params.velocity} м/с`}
-        className="grid-surface"
-        style={{
-          width: '100%',
-          height: 'auto',
-          border: '1px solid var(--border-strong)',
-          borderRadius: '2px',
-        }}
+    <StageShell>
+      <SvgStageCanvas
+        ariaLabel={`Баллистическая траектория под углом ${params.angle}° со скоростью ${params.velocity} м/с`}
+        title="Баллистический стенд с разложением вектора скорости"
       >
-        <title>Баллистический стенд с разложением вектора скорости</title>
 
         {/* Coordinate Grid & Tick Values */}
         {gridFractions.map((f) => {
@@ -170,23 +162,23 @@ export function ProjectileStage({ params, measurements = [], onLiveStateChange }
             |v| = {live.speed} м/с
           </text>
         </g>
-      </svg>
+      </SvgStageCanvas>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button type="button" className="btn btn--primary btn--sm" onClick={handlePlayPause}>
-            {running ? <PauseIcon /> : <PlayIcon />}
-            {running ? 'Пауза' : live.isLanded ? 'Повторить запуск' : elapsedTime > 0 ? 'Продолжить' : 'Запустить'}
-          </button>
-          <button type="button" className="btn btn--sm" onClick={handleReset}>
-            <ResetIcon />
-            Сброс
-          </button>
-        </div>
-        <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
-          Во время полёта показаны vx (синий), vy (оранжевый) и результирующий v (чёрный)
-        </span>
-      </div>
-    </div>
+      <StageToolbar
+        controls={
+          <>
+            <button type="button" className="btn btn--primary btn--sm" onClick={handlePlayPause}>
+              {running ? <PauseIcon /> : <PlayIcon />}
+              {running ? 'Пауза' : live.isLanded ? 'Повторить запуск' : elapsedTime > 0 ? 'Продолжить' : 'Запустить'}
+            </button>
+            <button type="button" className="btn btn--sm" onClick={handleReset}>
+              <ResetIcon />
+              Сброс
+            </button>
+          </>
+        }
+        note="Во время полёта показаны vx (синий), vy (оранжевый) и результирующий v (чёрный)"
+      />
+    </StageShell>
   );
 }

@@ -1,4 +1,5 @@
 import { degToRad } from '../utils.js';
+import { StageShell, SvgStageCanvas } from '../components/StageShell.jsx';
 
 function describeMedium(n) {
   if (n <= 1.05) return 'Воздух';
@@ -49,20 +50,11 @@ export function RefractionStage({ state }) {
   const ticks = Array.from({ length: 24 }, (_, i) => i * 15);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-      <svg
-        viewBox="0 0 660 365"
-        role="img"
-        aria-label={`Оптический стенд: n1=${n1}, n2=${n2}, угол падения ${incidentAngle}°, ${isTotalInternalReflection ? 'полное внутреннее отражение' : `угол преломления ${refractedAngle}°`}`}
-        className="grid-surface"
-        style={{
-          width: '100%',
-          height: 'auto',
-          border: '1px solid var(--border-strong)',
-          borderRadius: '2px',
-        }}
+    <StageShell>
+      <SvgStageCanvas
+        ariaLabel={`Оптический стенд: n1=${n1}, n2=${n2}, угол падения ${incidentAngle}°, ${isTotalInternalReflection ? 'полное внутреннее отражение' : `угол преломления ${refractedAngle}°`}`}
+        title="Оптический гониометр: закон Снеллиуса"
       >
-        <title>Оптический гониометр: закон Снеллиуса</title>
 
         {/* Two Optical Media */}
         <rect x="0" y="0" width="660" height={cy} fill={`rgba(49, 91, 232, ${alpha1})`} />
@@ -196,12 +188,12 @@ export function RefractionStage({ state }) {
             </text>
           </g>
         ) : null}
-      </svg>
+      </SvgStageCanvas>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.78rem', color: 'var(--ink-secondary)' }} className="mono">
         <span>Оранжевый — падающий и отражённый лучи</span>
         <span>Синий — преломлённый луч (исчезает при ПВО)</span>
       </div>
-    </div>
+    </StageShell>
   );
 }

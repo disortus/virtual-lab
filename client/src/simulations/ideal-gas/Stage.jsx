@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { IDEAL_GAS_BOUNDS } from './model.js';
+import { StageShell } from '../components/StageShell.jsx';
 
 function createParticles(count, boxLeft, boxRight, boxTop, boxBottom) {
   const particles = [];
@@ -232,7 +233,7 @@ export function IdealGasStage({ state }) {
   }, [moles]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+    <StageShell>
       <canvas
         ref={canvasRef}
         width={660}
@@ -255,6 +256,6 @@ export function IdealGasStage({ state }) {
           {pressureAtm} атм · {tempCelsius} °C · {avgSpeedFactor}× v₀
         </span>
       </div>
-    </div>
+    </StageShell>
   );
 }

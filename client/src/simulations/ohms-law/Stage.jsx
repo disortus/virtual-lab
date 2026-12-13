@@ -1,4 +1,5 @@
 import { useChargeFlowPhase } from '../hooks/useChargeFlowPhase.js';
+import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
 
 export function OhmsLawStage({ state, onToggleCircuit }) {
   const { voltage, resistance, circuitClosed, current, power, thermalLoad } = state;
@@ -28,20 +29,11 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
   const dialTicks = [0, 0.25, 0.5, 0.75, 1];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-      <svg
-        viewBox="0 0 660 365"
-        role="img"
-        aria-label={`Электрическая схема закона Ома: напряжение ${voltage} В, сопротивление ${resistance} Ом, цепь ${circuitClosed ? 'замкнута' : 'разомкнута'}, ток ${current} А`}
-        className="grid-surface"
-        style={{
-          width: '100%',
-          height: 'auto',
-          border: '1px solid var(--border-strong)',
-          borderRadius: '2px',
-        }}
+    <StageShell>
+      <SvgStageCanvas
+        ariaLabel={`Электрическая схема закона Ома: напряжение ${voltage} В, сопротивление ${resistance} Ом, цепь ${circuitClosed ? 'замкнута' : 'разомкнута'}, ток ${current} А`}
+        title="Лабораторная схема закона Ома"
       >
-        <title>Лабораторная схема закона Ома</title>
 
         {/* Circuit copper-ink bus wires */}
         <path
@@ -213,20 +205,20 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
         <text x="24" y="31" fontSize="11" fontFamily="IBM Plex Mono" fill={circuitClosed ? '#315BE8' : '#B55610'} fontWeight="600">
           {circuitClosed ? `ЦЕПЬ ЗАМКНУТА · I = ${current} А` : 'ЦЕПЬ РАЗОМКНУТА · I = 0 А'}
         </text>
-      </svg>
+      </SvgStageCanvas>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <button
-          type="button"
-          className={`btn btn--sm ${circuitClosed ? 'btn--ink' : 'btn--primary'}`}
-          onClick={onToggleCircuit}
-        >
-          {circuitClosed ? 'Разомкнуть ключ' : 'Замкнуть ключ'}
-        </button>
-        <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
-          Синие точки — визуальная модель направления тока (нажмите на ключ на схеме)
-        </span>
-      </div>
-    </div>
+      <StageToolbar
+        controls={
+          <button
+            type="button"
+            className={`btn btn--sm ${circuitClosed ? 'btn--ink' : 'btn--primary'}`}
+            onClick={onToggleCircuit}
+          >
+            {circuitClosed ? 'Разомкнуть ключ' : 'Замкнуть ключ'}
+          </button>
+        }
+        note="Синие точки — визуальная модель направления тока (нажмите на ключ на схеме)"
+      />
+    </StageShell>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { sampleWaves } from './model.js';
+import { StageShell, StageToolbar } from '../components/StageShell.jsx';
 import { PauseIcon, PlayIcon } from '../../components/ui/Icons.jsx';
 
 export function WaveInterferenceStage({ params, state }) {
@@ -171,7 +172,7 @@ export function WaveInterferenceStage({ params, state }) {
   }, []);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+    <StageShell>
       <canvas
         ref={canvasRef}
         width={660}
@@ -187,15 +188,15 @@ export function WaveInterferenceStage({ params, state }) {
         }}
       />
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <button type="button" className="btn btn--primary btn--sm" onClick={() => setRunning((r) => !r)}>
-          {running ? <PauseIcon /> : <PlayIcon />}
-          {running ? 'Пауза осциллографа' : 'Возобновить волны'}
-        </button>
-        <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
-          Сложение двух когерентных волн: A_рез = 2A·|cos(Δφ/2)|
-        </span>
-      </div>
-    </div>
+      <StageToolbar
+        controls={
+          <button type="button" className="btn btn--primary btn--sm" onClick={() => setRunning((r) => !r)}>
+            {running ? <PauseIcon /> : <PlayIcon />}
+            {running ? 'Пауза осциллографа' : 'Возобновить волны'}
+          </button>
+        }
+        note="Сложение двух когерентных волн: A_рез = 2A·|cos(Δφ/2)|"
+      />
+    </StageShell>
   );
 }

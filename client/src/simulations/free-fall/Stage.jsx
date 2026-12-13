@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { calculateFreeFall } from './model.js';
 import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
+import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
 
 const PLANETS = [
@@ -55,20 +56,11 @@ export function FreeFallStage({ params, onLiveStateChange }) {
   const minorTicks = [0.125, 0.375, 0.625, 0.875];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-      <svg
-        viewBox="0 0 660 365"
-        role="img"
-        aria-label={`Стенд свободного падения с высоты ${params.height} м при g = ${params.gravity} м/с²`}
-        className="grid-surface"
-        style={{
-          width: '100%',
-          height: 'auto',
-          border: '1px solid var(--border-strong)',
-          borderRadius: '2px',
-        }}
+    <StageShell>
+      <SvgStageCanvas
+        ariaLabel={`Стенд свободного падения с высоты ${params.height} м при g = ${params.gravity} м/с²`}
+        title="Вакуумная башня свободного падения"
       >
-        <title>Вакуумная башня свободного падения</title>
 
         {/* Tower Gantry Frame */}
         <rect x="200" y={topY - 12} width="160" height={spanY + 12} fill="rgba(255,255,255,0.45)" stroke="#D4CEC0" strokeWidth="1" />
@@ -190,23 +182,23 @@ export function FreeFallStage({ params, onLiveStateChange }) {
             );
           })}
         </g>
-      </svg>
+      </SvgStageCanvas>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button type="button" className="btn btn--primary btn--sm" onClick={handlePlayPause}>
-            {running ? <PauseIcon /> : <PlayIcon />}
-            {running ? 'Пауза' : liveState.isLanded ? 'Повторить падение' : elapsedTime > 0 ? 'Продолжить' : 'Запустить'}
-          </button>
-          <button type="button" className="btn btn--sm" onClick={handleReset}>
-            <ResetIcon />
-            Сброс
-          </button>
-        </div>
-        <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
-          Стробоскопические отметки вычисляются каждые Δt = T/6 из s = g·t²/2
-        </span>
-      </div>
-    </div>
+      <StageToolbar
+        controls={
+          <>
+            <button type="button" className="btn btn--primary btn--sm" onClick={handlePlayPause}>
+              {running ? <PauseIcon /> : <PlayIcon />}
+              {running ? 'Пауза' : liveState.isLanded ? 'Повторить падение' : elapsedTime > 0 ? 'Продолжить' : 'Запустить'}
+            </button>
+            <button type="button" className="btn btn--sm" onClick={handleReset}>
+              <ResetIcon />
+              Сброс
+            </button>
+          </>
+        }
+        note="Стробоскопические отметки вычисляются каждые Δt = T/6 из s = g·t²/2"
+      />
+    </StageShell>
   );
 }

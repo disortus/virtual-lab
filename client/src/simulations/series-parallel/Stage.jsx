@@ -1,4 +1,5 @@
 import { useChargeFlowPhase } from '../hooks/useChargeFlowPhase.js';
+import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
 
 export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }) {
   const { circuitType, voltage, r1, r2, circuitClosed, rTotal, iTotal, i1, i2, v1, v2 } = state;
@@ -33,20 +34,11 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-      <svg
-        viewBox="0 0 660 365"
-        role="img"
-        aria-label={`Схема ${isParallel ? 'параллельного' : 'последовательного'} соединения резисторов R1=${r1} Ом и R2=${r2} Ом`}
-        className="grid-surface"
-        style={{
-          width: '100%',
-          height: 'auto',
-          border: '1px solid var(--border-strong)',
-          borderRadius: '2px',
-        }}
+    <StageShell>
+      <SvgStageCanvas
+        ariaLabel={`Схема ${isParallel ? 'параллельного' : 'последовательного'} соединения резисторов R1=${r1} Ом и R2=${r2} Ом`}
+        title="Интерактивная схема соединения резисторов"
       >
-        <title>Интерактивная схема соединения резисторов</title>
 
         {/* Left Power Supply */}
         <g transform="translate(110, 181)">
@@ -202,32 +194,32 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
         <text x="296" y="31" fontSize="11" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
           {isParallel ? 'ПАРАЛЛЕЛЬНАЯ ЦЕПЬ: I_общ = I₁ + I₂' : 'ПОСЛЕДОВАТЕЛЬНАЯ ЦЕПЬ: U_общ = U₁ + U₂'}
         </text>
-      </svg>
+      </SvgStageCanvas>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <button
-            type="button"
-            className={`btn btn--sm ${!isParallel ? 'btn--primary' : ''}`}
-            onClick={() => onSwitchTopology('series')}
-          >
-            Последовательная схема
-          </button>
-          <button
-            type="button"
-            className={`btn btn--sm ${isParallel ? 'btn--primary' : ''}`}
-            onClick={() => onSwitchTopology('parallel')}
-          >
-            Параллельная схема
-          </button>
-          <button type="button" className="btn btn--sm" onClick={onToggleCircuit}>
-            {circuitClosed ? 'Разомкнуть ключ' : 'Замкнуть ключ'}
-          </button>
-        </div>
-        <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
-          Сравни I₁ и I₂ при изменении сопротивлений
-        </span>
-      </div>
-    </div>
+      <StageToolbar
+        controls={
+          <>
+            <button
+              type="button"
+              className={`btn btn--sm ${!isParallel ? 'btn--primary' : ''}`}
+              onClick={() => onSwitchTopology('series')}
+            >
+              Последовательная схема
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${isParallel ? 'btn--primary' : ''}`}
+              onClick={() => onSwitchTopology('parallel')}
+            >
+              Параллельная схема
+            </button>
+            <button type="button" className="btn btn--sm" onClick={onToggleCircuit}>
+              {circuitClosed ? 'Разомкнуть ключ' : 'Замкнуть ключ'}
+            </button>
+          </>
+        }
+        note="Сравни I₁ и I₂ при изменении сопротивлений"
+      />
+    </StageShell>
   );
 }
