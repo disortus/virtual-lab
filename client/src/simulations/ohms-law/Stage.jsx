@@ -1,25 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useChargeFlowPhase } from '../hooks/useChargeFlowPhase.js';
 
 export function OhmsLawStage({ state, onToggleCircuit }) {
   const { voltage, resistance, circuitClosed, current, power, thermalLoad } = state;
-  const [phase, setPhase] = useState(0);
-
-  useEffect(() => {
-    if (!circuitClosed || current <= 0) return undefined;
-    let frameId;
-    let last = performance.now();
-
-    const tick = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const speed = Math.min(220, 26 + current * 24);
-      setPhase((p) => (p + speed * dt) % 1000);
-      frameId = requestAnimationFrame(tick);
-    };
-
-    frameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frameId);
-  }, [circuitClosed, current]);
+  const phase = useChargeFlowPhase({
+    active: circuitClosed && current > 0,
+    speed: Math.min(220, 26 + current * 24),
+  });
 
   // Dynamic ammeter full-scale range for legible needle deflection
   const scaleMax = current <= 2 ? 2 : current <= 6 ? 6 : current <= 12 ? 12 : 24;

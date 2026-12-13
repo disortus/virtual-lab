@@ -1,24 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useChargeFlowPhase } from '../hooks/useChargeFlowPhase.js';
 
 export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }) {
   const { circuitType, voltage, r1, r2, circuitClosed, rTotal, iTotal, i1, i2, v1, v2 } = state;
-  const [phase, setPhase] = useState(0);
-
-  useEffect(() => {
-    if (!circuitClosed || iTotal <= 0) return undefined;
-    let frameId;
-    let last = performance.now();
-
-    const tick = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      setPhase((p) => (p + dt * 120) % 1000);
-      frameId = requestAnimationFrame(tick);
-    };
-
-    frameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frameId);
-  }, [circuitClosed, iTotal]);
+  const phase = useChargeFlowPhase({
+    active: circuitClosed && iTotal > 0,
+    speed: 120,
+  });
 
   const isParallel = circuitType === 'parallel';
 
