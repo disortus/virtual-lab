@@ -1,60 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { calculateNewtonsSecondLaw } from './model.js';
+import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
 
 export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
   const full = calculateNewtonsSecondLaw(params);
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const [running, setRunning] = useState(false);
-  const rafRef = useRef(null);
-
-  useEffect(() => {
-    setRunning(false);
-    setElapsedTime(0);
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-  }, [params.mass, params.appliedForce, params.frictionForce]);
+  const { elapsedTime, running, playPause: handlePlayPause, reset: handleReset } = useSimulationTimer({
+    duration: full.timeToEnd,
+    enabled: full.isMoving,
+    resetDeps: [params.mass, params.appliedForce, params.frictionForce],
+  });
 
   const live = calculateNewtonsSecondLaw({ ...params, elapsedTime });
 
   useEffect(() => {
     if (onLiveStateChange) onLiveStateChange(live);
   }, [live.time, live.displacement, live.velocity, params.mass, params.appliedForce, params.frictionForce]);
-
-  useEffect(() => {
-    if (!running || !full.isMoving) return undefined;
-    let last = performance.now();
-
-    const tick = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      setElapsedTime((prev) => {
-        const next = Math.min(full.timeToEnd, prev + dt);
-        if (next >= full.timeToEnd) setRunning(false);
-        return next;
-      });
-      rafRef.current = requestAnimationFrame(tick);
-    };
-
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [running, full.isMoving, full.timeToEnd]);
-
-  const handlePlayPause = () => {
-    if (!full.isMoving) return;
-    if (live.isFinished) {
-      setElapsedTime(0);
-      setRunning(true);
-    } else {
-      setRunning((r) => !r);
-    }
-  };
-
-  const handleReset = () => {
-    setRunning(false);
-    setElapsedTime(0);
-  };
 
   const trackLeft = 104;
   const trackRight = 598;

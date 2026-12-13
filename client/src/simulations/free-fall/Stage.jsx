@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { calculateFreeFall } from './model.js';
+import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
 
 const PLANETS = [
@@ -11,15 +12,10 @@ const PLANETS = [
 
 export function FreeFallStage({ params, onLiveStateChange }) {
   const fullState = calculateFreeFall({ height: params.height, gravity: params.gravity });
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const [running, setRunning] = useState(false);
-  const rafRef = useRef(null);
-
-  useEffect(() => {
-    setRunning(false);
-    setElapsedTime(0);
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-  }, [params.height, params.gravity]);
+  const { elapsedTime, running, playPause: handlePlayPause, reset: handleReset } = useSimulationTimer({
+    duration: fullState.totalTime,
+    resetDeps: [params.height, params.gravity],
+  });
 
   const liveState = calculateFreeFall({
     height: params.height,
@@ -30,31 +26,6 @@ export function FreeFallStage({ params, onLiveStateChange }) {
   useEffect(() => {
     if (onLiveStateChange) onLiveStateChange(liveState);
   }, [liveState.time, liveState.currentHeight, liveState.velocity, params.height, params.gravity]);
-
-  useEffect(() => {
-    if (!running) return undefined;
-    let last = performance.now();
-
-    const tick = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-
-      setElapsedTime((prev) => {
-        const next = Math.min(fullState.totalTime, prev + dt);
-        if (next >= fullState.totalTime) {
-          setRunning(false);
-        }
-        return next;
-      });
-
-      rafRef.current = requestAnimationFrame(tick);
-    };
-
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [running, fullState.totalTime]);
 
   // Mathematically exact strobe snapshots at equal time fractions k * totalTime / 6
   const strobePositions = useMemo(() => {
@@ -72,20 +43,6 @@ export function FreeFallStage({ params, onLiveStateChange }) {
     }
     return marks;
   }, [elapsedTime, fullState.totalTime, params.height, params.gravity]);
-
-  const handlePlayPause = () => {
-    if (liveState.isLanded) {
-      setElapsedTime(0);
-      setRunning(true);
-    } else {
-      setRunning((r) => !r);
-    }
-  };
-
-  const handleReset = () => {
-    setRunning(false);
-    setElapsedTime(0);
-  };
 
   const topY = 46;
   const groundY = 304;

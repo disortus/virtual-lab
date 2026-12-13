@@ -1,63 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { calculateProjectile, generateProjectileTrajectory } from './model.js';
+import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
 
 export function ProjectileStage({ params, measurements = [], onLiveStateChange }) {
   const full = calculateProjectile(params);
   const curve = generateProjectileTrajectory(params);
 
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const [running, setRunning] = useState(false);
-  const rafRef = useRef(null);
-
-  useEffect(() => {
-    setRunning(false);
-    setElapsedTime(0);
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-  }, [params.velocity, params.angle, params.gravity]);
+  const { elapsedTime, running, playPause: handlePlayPause, reset: handleReset } = useSimulationTimer({
+    duration: full.flightTime,
+    resetDeps: [params.velocity, params.angle, params.gravity],
+  });
 
   const live = calculateProjectile({ ...params, elapsedTime });
 
   useEffect(() => {
     if (onLiveStateChange) onLiveStateChange(live);
   }, [live.time, live.x, live.y, live.vy, params.velocity, params.angle, params.gravity]);
-
-  useEffect(() => {
-    if (!running) return undefined;
-    let last = performance.now();
-
-    const tick = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      setElapsedTime((prev) => {
-        const next = Math.min(full.flightTime, prev + dt);
-        if (next >= full.flightTime) {
-          setRunning(false);
-        }
-        return next;
-      });
-      rafRef.current = requestAnimationFrame(tick);
-    };
-
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [running, full.flightTime]);
-
-  const handlePlayPause = () => {
-    if (live.isLanded) {
-      setElapsedTime(0);
-      setRunning(true);
-    } else {
-      setRunning((r) => !r);
-    }
-  };
-
-  const handleReset = () => {
-    setRunning(false);
-    setElapsedTime(0);
-  };
 
   const maxX = Math.max(25, full.range * 1.15, ...measurements.map((m) => (m.results?.range || 0) * 1.12));
   const maxY = Math.max(12, full.maxHeight * 1.32, ...measurements.map((m) => (m.results?.maxHeight || 0) * 1.28));
