@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getExperimentById } from '../simulations/index.js';
+import { round } from '../simulations/utils.js';
 import { OHMS_BOUNDS, generateOhmsChartSeries } from '../simulations/ohms-law/model.js';
 import { FREE_FALL_BOUNDS, generateFreeFallSeries } from '../simulations/free-fall/model.js';
 import { PROJECTILE_BOUNDS, generateProjectileTrajectory } from '../simulations/projectile-motion/model.js';
@@ -27,17 +28,22 @@ import { fetchMentorHealth, requestMentor } from '../services/mentorApi.js';
 import { GuidedWorkflow } from '../features/research/GuidedWorkflow.jsx';
 import { useResearchState } from '../hooks/useResearchState.js';
 import { saveReport } from '../services/reportStorage.js';
+import { getLocalizedMediaPresets, useI18n } from '../i18n/index.js';
 
 export function ExperimentWorkspacePage() {
   const { experimentId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { locale, t, getExperiment } = useI18n();
 
-  const experiment = getExperimentById(experimentId);
+  const rawExperiment = getExperimentById(experimentId);
+  const experiment = useMemo(() => getExperiment(rawExperiment), [rawExperiment, getExperiment]);
+  const mediaPresets = useMemo(() => getLocalizedMediaPresets(MEDIA_PRESETS, locale), [locale]);
+
   const initialMode = searchParams.get('mode') === 'free' ? 'free' : 'guided';
   const [mode, setMode] = useState(initialMode);
 
-  const [params, setParams] = useState(() => (experiment ? { ...experiment.defaultParams } : {}));
+  const [params, setParams] = useState(() => (rawExperiment ? { ...rawExperiment.defaultParams } : {}));
   const [liveKinematics, setLiveKinematics] = useState(null);
   const [recentActions, setRecentActions] = useState([]);
 
@@ -77,10 +83,10 @@ export function ExperimentWorkspacePage() {
     };
   }, []);
 
-  // Reset workspace state when switching experiments
+  // Reset workspace state only when switching experiments (NOT when changing UI locale)
   useEffect(() => {
-    if (!experiment) return;
-    setParams({ ...experiment.defaultParams });
+    if (!rawExperiment) return;
+    setParams({ ...rawExperiment.defaultParams });
     setLiveKinematics(null);
     setRecentActions([]);
     setMessages([]);
@@ -88,8 +94,13 @@ export function ExperimentWorkspacePage() {
     setLastMentorMeta(null);
     setMeasurementNotice(null);
     setReportError('');
-    document.title = `${experiment.shortTitle} | Virtual Science Lab`;
   }, [experimentId]);
+
+  useEffect(() => {
+    document.title = experiment
+      ? t('meta.titles.workspace', { title: experiment.shortTitle })
+      : t('meta.titles.workspaceNotFound');
+  }, [experiment, t]);
 
   useEffect(() => {
     const queryMode = searchParams.get('mode');
@@ -99,11 +110,11 @@ export function ExperimentWorkspacePage() {
   }, [searchParams]);
 
   useEffect(() => {
-    fetchMentorHealth().then((health) => {
+    fetchMentorHealth(locale).then((health) => {
       if (health?.aiMode) setAiMode(health.aiMode);
       if (health?.provider) setAiProvider(health.provider);
     });
-  }, []);
+  }, [locale]);
 
   const computed = useMemo(() => {
     if (!experiment) return null;
@@ -116,12 +127,12 @@ export function ExperimentWorkspacePage() {
 
   const updateParam = (key, value, label) => {
     setParams((prev) => ({ ...prev, [key]: value }));
-    if (label) logAction(`Изменено ${label} → ${value}`);
+    if (label) logAction(t('workspace.actions.changedParam', { label, value }));
   };
 
   const applyPreset = (preset) => {
     setParams((prev) => ({ ...prev, ...preset.params }));
-    logAction(`Выбран пресет: ${preset.label}`);
+    logAction(t('workspace.actions.selectedPreset', { label: preset.label }));
   };
 
   const handleModeChange = (nextMode) => {
@@ -136,16 +147,22 @@ export function ExperimentWorkspacePage() {
       results: { ...computed },
     });
     if (result?.duplicate) {
-      showMeasurementNotice(
-        'warning',
-        'Замер с такими же параметрами уже есть в журнале. Измените хотя бы один значимый параметр установки.'
-      );
+      showMeasurementNotice('warning', t('workspace.notices.duplicate'));
       return;
     }
     setReportError('');
-    showMeasurementNotice('info', 'Замер зафиксирован в журнале измерений.');
-    logAction('Зафиксирован экспериментальный замер в журнале');
+    showMeasurementNotice('info', t('workspace.notices.recorded'));
+    logAction(t('workspace.actions.recordedMeasurement'));
   };
+
+  const resolvedHypothesisChoice = useMemo(() => {
+    if (!experiment) return research.hypothesisLabel || '';
+    return (
+      experiment.guided.hypothesisOptions.find((opt) => opt.id === research.hypothesisId)?.label ||
+      research.hypothesisLabel ||
+      ''
+    );
+  }, [experiment, research.hypothesisId, research.hypothesisLabel]);
 
   const buildMentorPayload = useCallback(
     (extra = {}) => ({
@@ -154,7 +171,7 @@ export function ExperimentWorkspacePage() {
       phase: mode === 'guided' ? research.phase : 'explore',
       parameters: params,
       results: computed,
-      hypothesisChoice: research.hypothesisLabel,
+      hypothesisChoice: resolvedHypothesisChoice,
       hypothesisReasoning: research.hypothesisReasoning,
       conclusion: research.conclusion,
       recentActions,
@@ -165,7 +182,7 @@ export function ExperimentWorkspacePage() {
       })),
       ...extra,
     }),
-    [experiment, mode, research, params, computed, recentActions, messages]
+    [experiment, mode, research, resolvedHypothesisChoice, params, computed, recentActions, messages]
   );
 
   const callMentor = async (endpointType, extra = {}, userBubbleText = '') => {
@@ -181,7 +198,7 @@ export function ExperimentWorkspacePage() {
 
     setMentorLoading(true);
     try {
-      const response = await requestMentor(endpointType, buildMentorPayload(extra));
+      const response = await requestMentor(endpointType, buildMentorPayload(extra), locale);
       if (response.aiMode) setAiMode(response.aiMode);
       if (response.provider) setAiProvider(response.provider);
       setLastMentorMeta({
@@ -203,14 +220,14 @@ export function ExperimentWorkspacePage() {
         },
       ]);
     } catch (err) {
-      setMentorError(err.message || 'Не удалось получить ответ от AI Lab Mentor.');
+      setMentorError(err.message || t('mentor.errors.generic'));
     } finally {
       setMentorLoading(false);
     }
   };
 
   const handleExplainCurrent = () => {
-    callMentor('explain', { action: 'explain_current_state' }, 'Объясни, что сейчас происходит на стенде.');
+    callMentor('explain', { action: 'explain_current_state' }, t('workspace.mentorPrompts.explain'));
   };
 
   const handleQuickAction = (action) => {
@@ -220,8 +237,8 @@ export function ExperimentWorkspacePage() {
     }
     const label =
       action === 'what_next'
-        ? 'Что мне стоит проверить дальше?'
-        : 'Почему график выглядит именно так?';
+        ? t('workspace.mentorPrompts.whatNext')
+        : t('workspace.mentorPrompts.explainGraph');
     callMentor('explain', { action }, label);
   };
 
@@ -233,7 +250,7 @@ export function ExperimentWorkspacePage() {
     callMentor(
       'analyze',
       { action: 'analyze_experiment' },
-      'Помоги проанализировать гипотезу и собранные измерения.'
+      t('workspace.mentorPrompts.analyze')
     );
   };
 
@@ -241,7 +258,7 @@ export function ExperimentWorkspacePage() {
     callMentor(
       'analyze',
       { action: 'review_conclusion', conclusion: research.conclusion },
-      'Проверь, пожалуйста, логичность моего научного вывода.'
+      t('workspace.mentorPrompts.reviewConclusion')
     );
   };
 
@@ -255,26 +272,33 @@ export function ExperimentWorkspacePage() {
       .join('\n\n');
 
     try {
-      const report = saveReport({
-        experimentId: experiment.id,
-        experimentCode: experiment.code,
-        experimentTitle: experiment.title,
-        objective: experiment.guided.objective,
-        researchQuestion: experiment.guided.researchQuestion,
-        hypothesisChoice: research.hypothesisLabel || 'Не выбрана',
-        hypothesisReasoning: research.hypothesisReasoning || 'Не указано',
-        parameters: { ...params },
-        measurements: research.measurements,
-        columns: experiment.measurementColumns,
-        analysisNotes:
-          mentorNotes ||
-          `Собрано замеров: ${research.measurements.length}. Исследована зависимость для формулы ${experiment.formula}.`,
-        conclusion: research.conclusion,
-      });
+      const report = saveReport(
+        {
+          experimentId: experiment.id,
+          experimentCode: experiment.code,
+          experimentTitle: experiment.title,
+          objective: experiment.guided.objective,
+          researchQuestion: experiment.guided.researchQuestion,
+          hypothesisId: research.hypothesisId || '',
+          hypothesisChoice: resolvedHypothesisChoice || t('common.notSelected'),
+          hypothesisReasoning: research.hypothesisReasoning || t('common.notProvided'),
+          parameters: { ...params },
+          measurements: research.measurements,
+          columns: experiment.measurementColumns,
+          analysisNotes:
+            mentorNotes ||
+            t('workspace.reportFallbackNotes', {
+              count: research.measurements.length,
+              formula: experiment.formula,
+            }),
+          conclusion: research.conclusion,
+        },
+        locale
+      );
 
       navigate(`/reports/${report.id}`);
     } catch (err) {
-      setReportError(err.message || 'Не удалось сохранить научный отчёт.');
+      setReportError(err.message || t('workspace.reportSaveError'));
     }
   };
 
@@ -283,12 +307,12 @@ export function ExperimentWorkspacePage() {
       <div className="container" style={{ paddingBlock: '3rem' }}>
         <div className="panel">
           <div className="panel__body">
-            <h1>Эксперимент не найден</h1>
+            <h1>{t('workspace.notFoundTitle')}</h1>
             <p style={{ marginBlock: '1rem', color: 'var(--ink-secondary)' }}>
-              Проверьте ссылку или выберите один из четырёх доступных экспериментов в Physics Lab.
+              {t('workspace.notFoundDesc')}
             </p>
             <Link to="/labs/physics" className="btn btn--primary">
-              Перейти в Physics Lab
+              {t('workspace.goToPhysicsLab')}
             </Link>
           </div>
         </div>
@@ -296,19 +320,22 @@ export function ExperimentWorkspacePage() {
     );
   }
 
-  // Build chart datasets per experiment
+  // Build localized chart datasets per experiment
   let chartProps = null;
   if (experiment.id === 'ohms-law') {
     const series = generateOhmsChartSeries(params);
+    const isIR = params.chartMode === 'I_vs_R';
     chartProps = {
-      title: series.title,
-      xLabel: series.xLabel,
-      yLabel: series.yLabel,
-      caption: 'Синяя линия — расчётная кривая модели; оранжевая точка — текущая рабочая точка.',
+      title: isIR
+        ? t('workspace.charts.ohmsIR.title', { u: round(params.voltage, 1) })
+        : t('workspace.charts.ohmsIU.title', { r: round(params.resistance, 1) }),
+      xLabel: isIR ? t('workspace.charts.ohmsIR.xLabel') : t('workspace.charts.ohmsIU.xLabel'),
+      yLabel: isIR ? t('workspace.charts.ohmsIR.yLabel') : t('workspace.charts.ohmsIU.yLabel'),
+      caption: isIR ? t('workspace.charts.ohmsIR.caption') : t('workspace.charts.ohmsIU.caption'),
       datasets: [
-        { label: 'Модель I', data: series.points, color: '#315BE8', fill: true },
+        { label: t('workspace.charts.ohmsIU.modelLabel'), data: series.points, color: '#315BE8', fill: true },
         {
-          label: 'Текущая точка',
+          label: t('workspace.charts.ohmsIU.pointLabel'),
           data: [series.operatingPoint],
           color: '#EF8737',
           fillColor: '#EF8737',
@@ -320,40 +347,47 @@ export function ExperimentWorkspacePage() {
   } else if (experiment.id === 'free-fall') {
     const series = generateFreeFallSeries(params);
     chartProps = {
-      title: `Кинематика падения (t_полн = ${series.totalTime} с)`,
-      xLabel: 'Время t (с)',
-      yLabel: 'Высота h (м) / Скорость v (м/с)',
-      caption: 'Линейный рост скорости v(t) и параболическое убывание высоты h(t).',
+      title: t('workspace.charts.freeFall.title', { t: series.totalTime }),
+      xLabel: t('workspace.charts.freeFall.xLabel'),
+      yLabel: t('workspace.charts.freeFall.yLabel'),
+      caption: t('workspace.charts.freeFall.caption'),
       datasets: [
-        { label: 'Высота h(t), м', data: series.heightPoints, color: '#315BE8' },
-        { label: 'Скорость v(t), м/с', data: series.velocityPoints, color: '#EF8737' },
+        { label: t('workspace.charts.freeFall.heightLabel'), data: series.heightPoints, color: '#315BE8' },
+        { label: t('workspace.charts.freeFall.velocityLabel'), data: series.velocityPoints, color: '#EF8737' },
       ],
     };
   } else if (experiment.id === 'projectile-motion') {
     const traj = generateProjectileTrajectory(params);
     chartProps = {
-      title: `Траектория y(x) · L = ${traj.range} м, H = ${traj.maxHeight} м`,
-      xLabel: 'Дальность x (м)',
-      yLabel: 'Высота y (м)',
-      caption: 'Параболическая траектория полёта снаряда без учёта сопротивления воздуха.',
-      datasets: [{ label: 'Траектория y(x)', data: traj.trajectoryPoints, color: '#315BE8', fill: true }],
+      title: t('workspace.charts.projectile.title', { range: traj.range, maxHeight: traj.maxHeight }),
+      xLabel: t('workspace.charts.projectile.xLabel'),
+      yLabel: t('workspace.charts.projectile.yLabel'),
+      caption: t('workspace.charts.projectile.caption'),
+      datasets: [
+        {
+          label: t('workspace.charts.projectile.seriesLabel'),
+          data: traj.trajectoryPoints,
+          color: '#315BE8',
+          fill: true,
+        },
+      ],
     };
   } else if (experiment.id === 'refraction') {
     const refCurve = generateRefractionCurve(params);
     chartProps = {
-      title: `Угол преломления θ₂(θ₁) при n₁ = ${params.n1}, n₂ = ${params.n2}`,
-      xLabel: 'Угол падения θ₁ (°)',
-      yLabel: 'Угол преломления θ₂ (°)',
+      title: t('workspace.charts.refraction.title', { n1: params.n1, n2: params.n2 }),
+      xLabel: t('workspace.charts.refraction.xLabel'),
+      yLabel: t('workspace.charts.refraction.yLabel'),
       caption:
         refCurve.criticalAngle !== null
-          ? `Критический угол ПВО: θ_кр = ${refCurve.criticalAngle}°. Выше этого угла преломления нет.`
-          : 'При n₁ ≤ n₂ преломлённый луч существует для всех углов падения от 0° до 89°.',
+          ? t('workspace.charts.refraction.captionCrit', { critical: refCurve.criticalAngle })
+          : t('workspace.charts.refraction.captionNoCrit'),
       datasets: [
-        { label: 'Закон Снеллиуса θ₂(θ₁)', data: refCurve.points, color: '#315BE8' },
+        { label: t('workspace.charts.refraction.seriesLabel'), data: refCurve.points, color: '#315BE8' },
         ...(computed.refractedAngle !== null
           ? [
               {
-                label: 'Текущий луч',
+                label: t('workspace.charts.refraction.pointLabel'),
                 data: [{ x: computed.incidentAngle, y: computed.refractedAngle }],
                 color: '#EF8737',
                 fillColor: '#EF8737',
@@ -367,26 +401,26 @@ export function ExperimentWorkspacePage() {
   } else if (experiment.id === 'series-parallel') {
     const spSeries = generateSeriesParallelSeries(params);
     chartProps = {
-      title: `Сравнение R_общ(R₂) при R₁ = ${spSeries.r1} Ом`,
-      xLabel: 'Сопротивление R₂ (Ом)',
-      yLabel: 'Общее сопротивление R_общ (Ом)',
-      caption: 'Последовательное соединение всегда увеличивает R_общ, параллельное — уменьшает ниже меньшего резистора.',
+      title: t('workspace.charts.seriesParallel.title', { r1: spSeries.r1 }),
+      xLabel: t('workspace.charts.seriesParallel.xLabel'),
+      yLabel: t('workspace.charts.seriesParallel.yLabel'),
+      caption: t('workspace.charts.seriesParallel.caption'),
       datasets: [
-        { label: 'Последовательно (R₁ + R₂)', data: spSeries.seriesPoints, color: '#EF8737' },
-        { label: 'Параллельно (R₁ || R₂)', data: spSeries.parallelPoints, color: '#315BE8' },
+        { label: t('workspace.charts.seriesParallel.seriesLabel'), data: spSeries.seriesPoints, color: '#EF8737' },
+        { label: t('workspace.charts.seriesParallel.parallelLabel'), data: spSeries.parallelPoints, color: '#315BE8' },
       ],
     };
   } else if (experiment.id === 'newtons-second-law') {
     const nSeries = generateNewtonChartSeries(params);
     chartProps = {
-      title: `Зависимость a(F_тяги) при m = ${params.mass} кг и F_тр = ${params.frictionForce} Н`,
-      xLabel: 'Приложенная сила F_тяги (Н)',
-      yLabel: 'Ускорение a (м/с²)',
-      caption: 'До преодоления силы трения ускорение равно 0; далее рост линейный с наклоном 1/m.',
+      title: t('workspace.charts.newton.title', { mass: params.mass, friction: params.frictionForce }),
+      xLabel: t('workspace.charts.newton.xLabel'),
+      yLabel: t('workspace.charts.newton.yLabel'),
+      caption: t('workspace.charts.newton.caption'),
       datasets: [
-        { label: 'Ускорение a(F)', data: nSeries.points, color: '#315BE8', fill: true },
+        { label: t('workspace.charts.newton.seriesLabel'), data: nSeries.points, color: '#315BE8', fill: true },
         {
-          label: 'Текущий режим',
+          label: t('workspace.charts.newton.pointLabel'),
           data: [nSeries.operatingPoint],
           color: '#EF8737',
           fillColor: '#EF8737',
@@ -398,15 +432,20 @@ export function ExperimentWorkspacePage() {
   } else if (experiment.id === 'ideal-gas') {
     const gasSeries = generateIdealGasIsotherm(params);
     chartProps = {
-      title: `Изотерма p(V) при T = ${params.temperature} К и n = ${params.moles} моль`,
-      xLabel: 'Объём V (л)',
-      yLabel: 'Давление p (кПа)',
-      caption: 'Гипербола Бойля–Мариотта: синяя кривая — текущая температура, пунктир — эталон 300 К.',
+      title: t('workspace.charts.idealGas.title', { temp: params.temperature, moles: params.moles }),
+      xLabel: t('workspace.charts.idealGas.xLabel'),
+      yLabel: t('workspace.charts.idealGas.yLabel'),
+      caption: t('workspace.charts.idealGas.caption'),
       datasets: [
-        { label: `Текущая изотерма (${params.temperature} К)`, data: gasSeries.currentPoints, color: '#315BE8', fill: true },
-        { label: 'Эталон 300 К', data: gasSeries.referencePoints, color: '#747B83', dashed: true },
         {
-          label: 'Текущее состояние',
+          label: t('workspace.charts.idealGas.currentLabel', { temp: params.temperature }),
+          data: gasSeries.currentPoints,
+          color: '#315BE8',
+          fill: true,
+        },
+        { label: t('workspace.charts.idealGas.referenceLabel'), data: gasSeries.referencePoints, color: '#747B83', dashed: true },
+        {
+          label: t('workspace.charts.idealGas.pointLabel'),
           data: [gasSeries.operatingPoint],
           color: '#EF8737',
           fillColor: '#EF8737',
@@ -418,14 +457,14 @@ export function ExperimentWorkspacePage() {
   } else if (experiment.id === 'wave-interference') {
     const waveSeries = generateInterferenceCurve(params);
     chartProps = {
-      title: `Результирующая амплитуда A_рез(Δφ) при A = ${params.amplitude} см`,
-      xLabel: 'Разность фаз Δφ (°)',
-      yLabel: 'Амплитуда A_рез (см)',
-      caption: 'Минимум при 180° (деструктивная интерференция), максимум при 0° и 360° (конструктивная).',
+      title: t('workspace.charts.wave.title', { amp: params.amplitude }),
+      xLabel: t('workspace.charts.wave.xLabel'),
+      yLabel: t('workspace.charts.wave.yLabel'),
+      caption: t('workspace.charts.wave.caption'),
       datasets: [
-        { label: 'Кривая интерференции', data: waveSeries.points, color: '#315BE8', fill: true },
+        { label: t('workspace.charts.wave.seriesLabel'), data: waveSeries.points, color: '#315BE8', fill: true },
         {
-          label: 'Текущая фаза',
+          label: t('workspace.charts.wave.pointLabel'),
           data: [waveSeries.operatingPoint],
           color: '#EF8737',
           fillColor: '#EF8737',
@@ -462,24 +501,24 @@ export function ExperimentWorkspacePage() {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem' }}>
-          <div className="segmented" role="group" aria-label="Режим работы">
+          <div className="segmented" role="group" aria-label={t('workspace.modeAria')}>
             <button
               type="button"
               className={`segmented__btn ${mode === 'guided' ? 'is-active' : ''}`}
               onClick={() => handleModeChange('guided')}
             >
-              Исследование (Guided)
+              {t('workspace.modeGuided')}
             </button>
             <button
               type="button"
               className={`segmented__btn ${mode === 'free' ? 'is-active' : ''}`}
               onClick={() => handleModeChange('free')}
             >
-              Свободный режим (Free)
+              {t('workspace.modeFree')}
             </button>
           </div>
           <Link to="/reports" className="btn btn--sm">
-            Архив отчётов
+            {t('workspace.reportsArchive')}
           </Link>
         </div>
       </div>
@@ -505,11 +544,11 @@ export function ExperimentWorkspacePage() {
           ) : null}
 
           {/* Full-width Interactive Simulation Stage */}
-          <section className="panel" aria-label="Симуляция эксперимента">
+          <section className="panel" aria-label={t('workspace.stageSectionAria')}>
             <div className="panel__header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <span className="badge badge--blue">{experiment.formula}</span>
-                <h2 className="panel__title">Интерактивный стенд</h2>
+                <h2 className="panel__title">{t('workspace.stageTitle')}</h2>
               </div>
               <button
                 type="button"
@@ -517,7 +556,7 @@ export function ExperimentWorkspacePage() {
                 onClick={handleExplainCurrent}
                 disabled={mentorLoading}
               >
-                Объяснить происходящее
+                {t('workspace.explainBtn')}
               </button>
             </div>
             <div className="panel__body">
@@ -525,7 +564,7 @@ export function ExperimentWorkspacePage() {
                 <OhmsLawStage
                   state={computed}
                   onToggleCircuit={() =>
-                    updateParam('circuitClosed', !params.circuitClosed, 'положение ключа')
+                    updateParam('circuitClosed', !params.circuitClosed, t('workspace.actions.switchKey'))
                   }
                 />
               ) : null}
@@ -548,9 +587,11 @@ export function ExperimentWorkspacePage() {
                 <SeriesParallelStage
                   state={computed}
                   onToggleCircuit={() =>
-                    updateParam('circuitClosed', !params.circuitClosed, 'положение ключа')
+                    updateParam('circuitClosed', !params.circuitClosed, t('workspace.actions.switchKey'))
                   }
-                  onSwitchTopology={(nextType) => updateParam('circuitType', nextType, 'схема соединения')}
+                  onSwitchTopology={(nextType) =>
+                    updateParam('circuitType', nextType, t('workspace.actions.circuitTopology'))
+                  }
                 />
               ) : null}
 
@@ -567,75 +608,122 @@ export function ExperimentWorkspacePage() {
           </section>
 
           {/* Integrated Digital Meters Strip + Single Record Action */}
-          <section aria-label="Показания измерительных приборов" className="meters-strip">
+          <section aria-label={t('workspace.metersAria')} className="meters-strip">
             <div className="meters-grid">
               {experiment.id === 'ohms-law' ? (
                 <>
-                  <MeterReadout label="Сила тока" symbol="I" value={computed.current} unit="А" accent />
-                  <MeterReadout label="Напряжение" symbol="U" value={computed.voltage} unit="В" />
-                  <MeterReadout label="Сопротивление" symbol="R" value={computed.resistance} unit="Ом" />
-                  <MeterReadout label="Мощность" symbol="P" value={computed.power} unit="Вт" />
+                  <MeterReadout
+                    label={t('workspace.meters.ohmsLaw.currentLabel')}
+                    symbol="I"
+                    value={computed.current}
+                    unit={t('workspace.meters.ohmsLaw.currentUnit')}
+                    accent
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.ohmsLaw.voltageLabel')}
+                    symbol="U"
+                    value={computed.voltage}
+                    unit={t('workspace.meters.ohmsLaw.voltageUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.ohmsLaw.resistanceLabel')}
+                    symbol="R"
+                    value={computed.resistance}
+                    unit={t('workspace.meters.ohmsLaw.resistanceUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.ohmsLaw.powerLabel')}
+                    symbol="P"
+                    value={computed.power}
+                    unit={t('workspace.meters.ohmsLaw.powerUnit')}
+                  />
                 </>
               ) : null}
 
               {experiment.id === 'free-fall' ? (
                 <>
                   <MeterReadout
-                    label="Полное время"
-                    symbol="t_полн"
+                    label={t('workspace.meters.freeFall.totalTimeLabel')}
+                    symbol={t('workspace.meters.freeFall.totalTimeSymbol')}
                     value={computed.totalTime}
-                    unit="с"
+                    unit={t('workspace.meters.freeFall.totalTimeUnit')}
                     accent
                   />
                   <MeterReadout
-                    label="Скорость удара"
-                    symbol="v_уд"
+                    label={t('workspace.meters.freeFall.impactVelocityLabel')}
+                    symbol={t('workspace.meters.freeFall.impactVelocitySymbol')}
                     value={computed.impactVelocity}
-                    unit="м/с"
+                    unit={t('workspace.meters.freeFall.impactVelocityUnit')}
                   />
                   <MeterReadout
-                    label="Текущая высота"
+                    label={t('workspace.meters.freeFall.currentHeightLabel')}
                     symbol="h(t)"
                     value={liveKinematics ? liveKinematics.currentHeight : computed.height}
-                    unit="м"
+                    unit={t('workspace.meters.freeFall.currentHeightUnit')}
                   />
                   <MeterReadout
-                    label="Текущая скорость"
+                    label={t('workspace.meters.freeFall.currentVelocityLabel')}
                     symbol="v(t)"
                     value={liveKinematics ? liveKinematics.velocity : 0}
-                    unit="м/с"
+                    unit={t('workspace.meters.freeFall.currentVelocityUnit')}
                   />
                 </>
               ) : null}
 
               {experiment.id === 'projectile-motion' ? (
                 <>
-                  <MeterReadout label="Дальность полёта" symbol="L" value={computed.range} unit="м" accent />
-                  <MeterReadout label="Макс. высота" symbol="H" value={computed.maxHeight} unit="м" />
-                  <MeterReadout label="Время полёта" symbol="T" value={computed.flightTime} unit="с" />
                   <MeterReadout
-                    label="Гориз. скорость"
+                    label={t('workspace.meters.projectile.rangeLabel')}
+                    symbol="L"
+                    value={computed.range}
+                    unit={t('workspace.meters.projectile.rangeUnit')}
+                    accent
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.projectile.maxHeightLabel')}
+                    symbol="H"
+                    value={computed.maxHeight}
+                    unit={t('workspace.meters.projectile.maxHeightUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.projectile.flightTimeLabel')}
+                    symbol="T"
+                    value={computed.flightTime}
+                    unit={t('workspace.meters.projectile.flightTimeUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.projectile.vxLabel')}
                     symbol="vx"
                     value={computed.vx}
-                    unit="м/с"
+                    unit={t('workspace.meters.projectile.vxUnit')}
                   />
                 </>
               ) : null}
 
               {experiment.id === 'refraction' ? (
                 <>
-                  <MeterReadout label="Угол падения" symbol="θ₁" value={computed.incidentAngle} unit="°" />
-                  <MeterReadout label="Угол отражения" symbol="θ_отр" value={computed.reflectedAngle} unit="°" />
                   <MeterReadout
-                    label="Угол преломления"
+                    label={t('workspace.meters.refraction.incidentLabel')}
+                    symbol="θ₁"
+                    value={computed.incidentAngle}
+                    unit="°"
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.refraction.reflectedLabel')}
+                    symbol={t('workspace.meters.refraction.reflectedSymbol')}
+                    value={computed.reflectedAngle}
+                    unit="°"
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.refraction.refractedLabel')}
                     symbol="θ₂"
-                    value={computed.isTotalInternalReflection ? 'ПВО' : computed.refractedAngle}
+                    value={computed.isTotalInternalReflection ? t('workspace.tirShort') : computed.refractedAngle}
                     unit={computed.isTotalInternalReflection ? '' : '°'}
                     accent
                   />
                   <MeterReadout
-                    label="Критич. угол"
-                    symbol="θ_кр"
+                    label={t('workspace.meters.refraction.criticalLabel')}
+                    symbol={t('workspace.meters.refraction.criticalSymbol')}
                     value={computed.criticalAngle}
                     unit={computed.criticalAngle !== null ? '°' : ''}
                   />
@@ -644,54 +732,112 @@ export function ExperimentWorkspacePage() {
 
               {experiment.id === 'series-parallel' ? (
                 <>
-                  <MeterReadout label="Общее R" symbol="R_общ" value={computed.rTotal} unit="Ом" accent />
-                  <MeterReadout label="Общий ток" symbol="I_общ" value={computed.iTotal} unit="А" />
-                  <MeterReadout label="Ветвь 1 (I₁)" symbol="I₁" value={computed.i1} unit="А" />
-                  <MeterReadout label="Ветвь 2 (I₂)" symbol="I₂" value={computed.i2} unit="А" />
+                  <MeterReadout
+                    label={t('workspace.meters.seriesParallel.rTotalLabel')}
+                    symbol={t('workspace.meters.seriesParallel.rTotalSymbol')}
+                    value={computed.rTotal}
+                    unit={t('workspace.meters.seriesParallel.rTotalUnit')}
+                    accent
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.seriesParallel.iTotalLabel')}
+                    symbol={t('workspace.meters.seriesParallel.iTotalSymbol')}
+                    value={computed.iTotal}
+                    unit={t('workspace.meters.seriesParallel.iTotalUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.seriesParallel.i1Label')}
+                    symbol="I₁"
+                    value={computed.i1}
+                    unit={t('workspace.meters.seriesParallel.iTotalUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.seriesParallel.i2Label')}
+                    symbol="I₂"
+                    value={computed.i2}
+                    unit={t('workspace.meters.seriesParallel.iTotalUnit')}
+                  />
                 </>
               ) : null}
 
               {experiment.id === 'newtons-second-law' ? (
                 <>
-                  <MeterReadout label="Ускорение" symbol="a" value={computed.acceleration} unit="м/с²" accent />
-                  <MeterReadout label="Равнодействующая" symbol="F_рез" value={computed.netForce} unit="Н" />
                   <MeterReadout
-                    label="Пройденный путь"
-                    symbol="s(t)"
-                    value={liveKinematics ? liveKinematics.displacement : 0}
-                    unit="м"
+                    label={t('workspace.meters.newton.accLabel')}
+                    symbol="a"
+                    value={computed.acceleration}
+                    unit={t('workspace.meters.newton.accUnit')}
+                    accent
                   />
                   <MeterReadout
-                    label="Скорость"
+                    label={t('workspace.meters.newton.netForceLabel')}
+                    symbol={t('workspace.meters.newton.netForceSymbol')}
+                    value={computed.netForce}
+                    unit={t('workspace.meters.newton.netForceUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.newton.dispLabel')}
+                    symbol="s(t)"
+                    value={liveKinematics ? liveKinematics.displacement : 0}
+                    unit={t('workspace.meters.newton.dispUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.newton.velLabel')}
                     symbol="v(t)"
                     value={liveKinematics ? liveKinematics.velocity : 0}
-                    unit="м/с"
+                    unit={t('workspace.meters.newton.velUnit')}
                   />
                 </>
               ) : null}
 
               {experiment.id === 'ideal-gas' ? (
                 <>
-                  <MeterReadout label="Давление" symbol="p" value={computed.pressureKpa} unit="кПа" accent />
-                  <MeterReadout label="Давление (атм)" symbol="p_атм" value={computed.pressureAtm} unit="атм" />
-                  <MeterReadout label="Температура" symbol="T" value={computed.temperature} unit="К" />
-                  <MeterReadout label="Объём сосуда" symbol="V" value={computed.volume} unit="л" />
+                  <MeterReadout
+                    label={t('workspace.meters.idealGas.pressureKpaLabel')}
+                    symbol="p"
+                    value={computed.pressureKpa}
+                    unit={t('workspace.meters.idealGas.pressureKpaUnit')}
+                    accent
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.idealGas.pressureAtmLabel')}
+                    symbol={t('workspace.meters.idealGas.pressureAtmSymbol')}
+                    value={computed.pressureAtm}
+                    unit={t('workspace.meters.idealGas.pressureAtmUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.idealGas.tempLabel')}
+                    symbol="T"
+                    value={computed.temperature}
+                    unit={t('workspace.meters.idealGas.tempUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.idealGas.volumeLabel')}
+                    symbol="V"
+                    value={computed.volume}
+                    unit={t('workspace.meters.idealGas.volumeUnit')}
+                  />
                 </>
               ) : null}
 
               {experiment.id === 'wave-interference' ? (
                 <>
                   <MeterReadout
-                    label="Результ. амплитуда"
-                    symbol="A_рез"
+                    label={t('workspace.meters.wave.resultantLabel')}
+                    symbol={t('workspace.meters.wave.resultantSymbol')}
                     value={computed.resultantAmplitude}
-                    unit="см"
+                    unit={t('workspace.meters.wave.resultantUnit')}
                     accent
                   />
-                  <MeterReadout label="Разность фаз" symbol="Δφ" value={computed.phaseShift} unit="°" />
-                  <MeterReadout label="Скорость волны" symbol="v" value={computed.waveSpeed} unit="м/с" />
+                  <MeterReadout label={t('workspace.meters.wave.phaseLabel')} symbol="Δφ" value={computed.phaseShift} unit="°" />
                   <MeterReadout
-                    label="Интенсивность"
+                    label={t('workspace.meters.wave.speedLabel')}
+                    symbol="v"
+                    value={computed.waveSpeed}
+                    unit={t('workspace.meters.wave.speedUnit')}
+                  />
+                  <MeterReadout
+                    label={t('workspace.meters.wave.intensityLabel')}
                     symbol="I/I_max"
                     value={computed.intensityRatio}
                     unit=""
@@ -706,7 +852,7 @@ export function ExperimentWorkspacePage() {
                 style={{ width: '100%', whiteSpace: 'nowrap' }}
                 onClick={handleRecordMeasurement}
               >
-                Зафиксировать замер ({research.measurements.length})
+                {t('workspace.recordBtn', { count: research.measurements.length })}
               </button>
             </div>
           </section>
@@ -722,61 +868,61 @@ export function ExperimentWorkspacePage() {
 
           {/* Parameters Deck + Live Scientific Chart */}
           <div className="workspace-deck-grid">
-            <section className="panel panel--muted" aria-label="Панель управления параметрами">
+            <section className="panel panel--muted" aria-label={t('workspace.paramsSectionAria')}>
               <div className="panel__header">
-                <h2 className="panel__title">Параметры установки</h2>
+                <h2 className="panel__title">{t('workspace.paramsTitle')}</h2>
                 <button
                   type="button"
                   className="btn btn--sm"
                   onClick={() => {
                     setParams({ ...experiment.defaultParams });
-                    logAction('Сброшены параметры установки');
+                    logAction(t('workspace.actions.resetParams'));
                   }}
                 >
-                  Сброс
+                  {t('common.reset')}
                 </button>
               </div>
               <div className="panel__body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {experiment.id === 'ohms-law' ? (
                   <>
                     <RangeSlider
-                      label="Напряжение"
+                      label={t('workspace.controls.voltage.label')}
                       symbol="U"
-                      unit="В"
+                      unit={t('workspace.controls.voltage.unit')}
                       min={OHMS_BOUNDS.voltage.min}
                       max={OHMS_BOUNDS.voltage.max}
                       step={OHMS_BOUNDS.voltage.step}
                       value={params.voltage}
-                      onChange={(v) => updateParam('voltage', v, 'напряжение U')}
+                      onChange={(v) => updateParam('voltage', v, t('workspace.controls.voltage.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Сопротивление"
+                      label={t('workspace.controls.resistance.label')}
                       symbol="R"
-                      unit="Ом"
+                      unit={t('workspace.controls.resistance.unit')}
                       min={OHMS_BOUNDS.resistance.min}
                       max={OHMS_BOUNDS.resistance.max}
                       step={OHMS_BOUNDS.resistance.step}
                       value={params.resistance}
-                      onChange={(v) => updateParam('resistance', v, 'сопротивление R')}
+                      onChange={(v) => updateParam('resistance', v, t('workspace.controls.resistance.actionLabel'))}
                     />
                     <div>
                       <span className="eyebrow" style={{ display: 'block', marginBottom: '0.35rem' }}>
-                        Режим графика
+                        {t('workspace.chartModeLabel')}
                       </span>
                       <div className="segmented">
                         <button
                           type="button"
                           className={`segmented__btn ${params.chartMode !== 'I_vs_R' ? 'is-active' : ''}`}
-                          onClick={() => updateParam('chartMode', 'I_vs_U', 'график I(U)')}
+                          onClick={() => updateParam('chartMode', 'I_vs_U', t('workspace.controls.chartIUAction'))}
                         >
-                          I(U) при R = const
+                          {t('workspace.chartModeIU')}
                         </button>
                         <button
                           type="button"
                           className={`segmented__btn ${params.chartMode === 'I_vs_R' ? 'is-active' : ''}`}
-                          onClick={() => updateParam('chartMode', 'I_vs_R', 'график I(R)')}
+                          onClick={() => updateParam('chartMode', 'I_vs_R', t('workspace.controls.chartIRAction'))}
                         >
-                          I(R) при U = const
+                          {t('workspace.chartModeIR')}
                         </button>
                       </div>
                     </div>
@@ -786,24 +932,24 @@ export function ExperimentWorkspacePage() {
                 {experiment.id === 'free-fall' ? (
                   <>
                     <RangeSlider
-                      label="Начальная высота"
+                      label={t('workspace.controls.height.label')}
                       symbol="h"
-                      unit="м"
+                      unit={t('workspace.controls.height.unit')}
                       min={FREE_FALL_BOUNDS.height.min}
                       max={FREE_FALL_BOUNDS.height.max}
                       step={FREE_FALL_BOUNDS.height.step}
                       value={params.height}
-                      onChange={(v) => updateParam('height', v, 'высота h')}
+                      onChange={(v) => updateParam('height', v, t('workspace.controls.height.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Ускорение свободного падения"
+                      label={t('workspace.controls.gravity.label')}
                       symbol="g"
-                      unit="м/с²"
+                      unit={t('workspace.controls.gravity.unit')}
                       min={FREE_FALL_BOUNDS.gravity.min}
                       max={FREE_FALL_BOUNDS.gravity.max}
                       step={FREE_FALL_BOUNDS.gravity.step}
                       value={params.gravity}
-                      onChange={(v) => updateParam('gravity', v, 'ускорение g')}
+                      onChange={(v) => updateParam('gravity', v, t('workspace.controls.gravity.actionLabel'))}
                     />
                   </>
                 ) : null}
@@ -811,34 +957,34 @@ export function ExperimentWorkspacePage() {
                 {experiment.id === 'projectile-motion' ? (
                   <>
                     <RangeSlider
-                      label="Начальная скорость"
+                      label={t('workspace.controls.projVelocity.label')}
                       symbol="v₀"
-                      unit="м/с"
+                      unit={t('workspace.controls.projVelocity.unit')}
                       min={PROJECTILE_BOUNDS.velocity.min}
                       max={PROJECTILE_BOUNDS.velocity.max}
                       step={PROJECTILE_BOUNDS.velocity.step}
                       value={params.velocity}
-                      onChange={(v) => updateParam('velocity', v, 'начальная скорость v₀')}
+                      onChange={(v) => updateParam('velocity', v, t('workspace.controls.projVelocity.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Угол запуска"
+                      label={t('workspace.controls.projAngle.label')}
                       symbol="α"
                       unit="°"
                       min={PROJECTILE_BOUNDS.angle.min}
                       max={PROJECTILE_BOUNDS.angle.max}
                       step={PROJECTILE_BOUNDS.angle.step}
                       value={params.angle}
-                      onChange={(v) => updateParam('angle', v, 'угол α')}
+                      onChange={(v) => updateParam('angle', v, t('workspace.controls.projAngle.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Гравитация"
+                      label={t('workspace.controls.projGravity.label')}
                       symbol="g"
-                      unit="м/с²"
+                      unit={t('workspace.controls.projGravity.unit')}
                       min={PROJECTILE_BOUNDS.gravity.min}
                       max={PROJECTILE_BOUNDS.gravity.max}
                       step={PROJECTILE_BOUNDS.gravity.step}
                       value={params.gravity}
-                      onChange={(v) => updateParam('gravity', v, 'гравитация g')}
+                      onChange={(v) => updateParam('gravity', v, t('workspace.controls.projGravity.actionLabel'))}
                     />
                   </>
                 ) : null}
@@ -846,40 +992,40 @@ export function ExperimentWorkspacePage() {
                 {experiment.id === 'refraction' ? (
                   <>
                     <RangeSlider
-                      label="Угол падения"
+                      label={t('workspace.controls.incidentAngle.label')}
                       symbol="θ₁"
                       unit="°"
                       min={REFRACTION_BOUNDS.incidentAngle.min}
                       max={REFRACTION_BOUNDS.incidentAngle.max}
                       step={REFRACTION_BOUNDS.incidentAngle.step}
                       value={params.incidentAngle}
-                      onChange={(v) => updateParam('incidentAngle', v, 'угол падения θ₁')}
+                      onChange={(v) => updateParam('incidentAngle', v, t('workspace.controls.incidentAngle.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Показатель среды 1"
+                      label={t('workspace.controls.n1.label')}
                       symbol="n₁"
                       min={REFRACTION_BOUNDS.n1.min}
                       max={REFRACTION_BOUNDS.n1.max}
                       step={REFRACTION_BOUNDS.n1.step}
                       value={params.n1}
-                      onChange={(v) => updateParam('n1', v, 'показатель n₁')}
+                      onChange={(v) => updateParam('n1', v, t('workspace.controls.n1.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Показатель среды 2"
+                      label={t('workspace.controls.n2.label')}
                       symbol="n₂"
                       min={REFRACTION_BOUNDS.n2.min}
                       max={REFRACTION_BOUNDS.n2.max}
                       step={REFRACTION_BOUNDS.n2.step}
                       value={params.n2}
-                      onChange={(v) => updateParam('n2', v, 'показатель n₂')}
+                      onChange={(v) => updateParam('n2', v, t('workspace.controls.n2.actionLabel'))}
                     />
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                      {MEDIA_PRESETS.map((m) => (
+                      {mediaPresets.map((m) => (
                         <button
                           key={m.name}
                           type="button"
                           className="btn btn--sm"
-                          onClick={() => updateParam('n1', m.n, `среда 1 (${m.name})`)}
+                          onClick={() => updateParam('n1', m.n, t('workspace.actions.medium1', { name: m.name }))}
                         >
                           n₁: {m.name} ({m.n})
                         </button>
@@ -891,34 +1037,34 @@ export function ExperimentWorkspacePage() {
                 {experiment.id === 'series-parallel' ? (
                   <>
                     <RangeSlider
-                      label="Напряжение источника"
+                      label={t('workspace.controls.spVoltage.label')}
                       symbol="U"
-                      unit="В"
+                      unit={t('workspace.controls.spVoltage.unit')}
                       min={SERIES_PARALLEL_BOUNDS.voltage.min}
                       max={SERIES_PARALLEL_BOUNDS.voltage.max}
                       step={SERIES_PARALLEL_BOUNDS.voltage.step}
                       value={params.voltage}
-                      onChange={(v) => updateParam('voltage', v, 'напряжение U')}
+                      onChange={(v) => updateParam('voltage', v, t('workspace.controls.spVoltage.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Резистор R₁"
+                      label={t('workspace.controls.r1.label')}
                       symbol="R₁"
-                      unit="Ом"
+                      unit={t('workspace.controls.r1.unit')}
                       min={SERIES_PARALLEL_BOUNDS.r1.min}
                       max={SERIES_PARALLEL_BOUNDS.r1.max}
                       step={SERIES_PARALLEL_BOUNDS.r1.step}
                       value={params.r1}
-                      onChange={(v) => updateParam('r1', v, 'сопротивление R₁')}
+                      onChange={(v) => updateParam('r1', v, t('workspace.controls.r1.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Резистор R₂"
+                      label={t('workspace.controls.r2.label')}
                       symbol="R₂"
-                      unit="Ом"
+                      unit={t('workspace.controls.r2.unit')}
                       min={SERIES_PARALLEL_BOUNDS.r2.min}
                       max={SERIES_PARALLEL_BOUNDS.r2.max}
                       step={SERIES_PARALLEL_BOUNDS.r2.step}
                       value={params.r2}
-                      onChange={(v) => updateParam('r2', v, 'сопротивление R₂')}
+                      onChange={(v) => updateParam('r2', v, t('workspace.controls.r2.actionLabel'))}
                     />
                   </>
                 ) : null}
@@ -926,34 +1072,34 @@ export function ExperimentWorkspacePage() {
                 {experiment.id === 'newtons-second-law' ? (
                   <>
                     <RangeSlider
-                      label="Масса тела"
+                      label={t('workspace.controls.mass.label')}
                       symbol="m"
-                      unit="кг"
+                      unit={t('workspace.controls.mass.unit')}
                       min={NEWTON_BOUNDS.mass.min}
                       max={NEWTON_BOUNDS.mass.max}
                       step={NEWTON_BOUNDS.mass.step}
                       value={params.mass}
-                      onChange={(v) => updateParam('mass', v, 'масса m')}
+                      onChange={(v) => updateParam('mass', v, t('workspace.controls.mass.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Приложенная сила"
-                      symbol="F_тяги"
-                      unit="Н"
+                      label={t('workspace.controls.appliedForce.label')}
+                      symbol={t('workspace.controls.appliedForce.symbol')}
+                      unit={t('workspace.controls.appliedForce.unit')}
                       min={NEWTON_BOUNDS.appliedForce.min}
                       max={NEWTON_BOUNDS.appliedForce.max}
                       step={NEWTON_BOUNDS.appliedForce.step}
                       value={params.appliedForce}
-                      onChange={(v) => updateParam('appliedForce', v, 'приложенная сила')}
+                      onChange={(v) => updateParam('appliedForce', v, t('workspace.controls.appliedForce.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Сила трения"
-                      symbol="F_тр"
-                      unit="Н"
+                      label={t('workspace.controls.frictionForce.label')}
+                      symbol={t('workspace.controls.frictionForce.symbol')}
+                      unit={t('workspace.controls.frictionForce.unit')}
                       min={NEWTON_BOUNDS.frictionForce.min}
                       max={NEWTON_BOUNDS.frictionForce.max}
                       step={NEWTON_BOUNDS.frictionForce.step}
                       value={params.frictionForce}
-                      onChange={(v) => updateParam('frictionForce', v, 'сила трения')}
+                      onChange={(v) => updateParam('frictionForce', v, t('workspace.controls.frictionForce.actionLabel'))}
                     />
                   </>
                 ) : null}
@@ -961,34 +1107,34 @@ export function ExperimentWorkspacePage() {
                 {experiment.id === 'ideal-gas' ? (
                   <>
                     <RangeSlider
-                      label="Температура"
+                      label={t('workspace.controls.temperature.label')}
                       symbol="T"
-                      unit="К"
+                      unit={t('workspace.controls.temperature.unit')}
                       min={IDEAL_GAS_BOUNDS.temperature.min}
                       max={IDEAL_GAS_BOUNDS.temperature.max}
                       step={IDEAL_GAS_BOUNDS.temperature.step}
                       value={params.temperature}
-                      onChange={(v) => updateParam('temperature', v, 'температура T')}
+                      onChange={(v) => updateParam('temperature', v, t('workspace.controls.temperature.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Объём сосуда"
+                      label={t('workspace.controls.volume.label')}
                       symbol="V"
-                      unit="л"
+                      unit={t('workspace.controls.volume.unit')}
                       min={IDEAL_GAS_BOUNDS.volume.min}
                       max={IDEAL_GAS_BOUNDS.volume.max}
                       step={IDEAL_GAS_BOUNDS.volume.step}
                       value={params.volume}
-                      onChange={(v) => updateParam('volume', v, 'объём V')}
+                      onChange={(v) => updateParam('volume', v, t('workspace.controls.volume.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Количество вещества"
+                      label={t('workspace.controls.moles.label')}
                       symbol="n"
-                      unit="моль"
+                      unit={t('workspace.controls.moles.unit')}
                       min={IDEAL_GAS_BOUNDS.moles.min}
                       max={IDEAL_GAS_BOUNDS.moles.max}
                       step={IDEAL_GAS_BOUNDS.moles.step}
                       value={params.moles}
-                      onChange={(v) => updateParam('moles', v, 'количество вещества n')}
+                      onChange={(v) => updateParam('moles', v, t('workspace.controls.moles.actionLabel'))}
                     />
                   </>
                 ) : null}
@@ -996,51 +1142,51 @@ export function ExperimentWorkspacePage() {
                 {experiment.id === 'wave-interference' ? (
                   <>
                     <RangeSlider
-                      label="Амплитуда волн"
+                      label={t('workspace.controls.amplitude.label')}
                       symbol="A"
-                      unit="см"
+                      unit={t('workspace.controls.amplitude.unit')}
                       min={WAVE_BOUNDS.amplitude.min}
                       max={WAVE_BOUNDS.amplitude.max}
                       step={WAVE_BOUNDS.amplitude.step}
                       value={params.amplitude}
-                      onChange={(v) => updateParam('amplitude', v, 'амплитуда A')}
+                      onChange={(v) => updateParam('amplitude', v, t('workspace.controls.amplitude.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Частота"
+                      label={t('workspace.controls.frequency.label')}
                       symbol="f"
-                      unit="Гц"
+                      unit={t('workspace.controls.frequency.unit')}
                       min={WAVE_BOUNDS.frequency.min}
                       max={WAVE_BOUNDS.frequency.max}
                       step={WAVE_BOUNDS.frequency.step}
                       value={params.frequency}
-                      onChange={(v) => updateParam('frequency', v, 'частота f')}
+                      onChange={(v) => updateParam('frequency', v, t('workspace.controls.frequency.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Длина волны"
+                      label={t('workspace.controls.wavelength.label')}
                       symbol="λ"
-                      unit="м"
+                      unit={t('workspace.controls.wavelength.unit')}
                       min={WAVE_BOUNDS.wavelength.min}
                       max={WAVE_BOUNDS.wavelength.max}
                       step={WAVE_BOUNDS.wavelength.step}
                       value={params.wavelength}
-                      onChange={(v) => updateParam('wavelength', v, 'длина волны λ')}
+                      onChange={(v) => updateParam('wavelength', v, t('workspace.controls.wavelength.actionLabel'))}
                     />
                     <RangeSlider
-                      label="Сдвиг фаз"
+                      label={t('workspace.controls.phaseShift.label')}
                       symbol="Δφ"
                       unit="°"
                       min={WAVE_BOUNDS.phaseShift.min}
                       max={WAVE_BOUNDS.phaseShift.max}
                       step={WAVE_BOUNDS.phaseShift.step}
                       value={params.phaseShift}
-                      onChange={(v) => updateParam('phaseShift', v, 'сдвиг фаз Δφ')}
+                      onChange={(v) => updateParam('phaseShift', v, t('workspace.controls.phaseShift.actionLabel'))}
                     />
                   </>
                 ) : null}
 
                 <div>
                   <span className="eyebrow" style={{ display: 'block', marginBottom: '0.35rem' }}>
-                    Быстрые пресеты
+                    {t('workspace.quickPresets')}
                   </span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
                     {experiment.presets.map((preset) => (
@@ -1058,9 +1204,9 @@ export function ExperimentWorkspacePage() {
               </div>
             </section>
 
-            <section className="panel" aria-label="График эксперимента">
+            <section className="panel" aria-label={t('workspace.chartSectionAria')}>
               <div className="panel__header">
-                <h2 className="panel__title">Визуализация зависимости</h2>
+                <h2 className="panel__title">{t('workspace.chartTitle')}</h2>
               </div>
               <div className="panel__body">
                 {chartProps ? <ScientificChart {...chartProps} /> : null}
@@ -1069,9 +1215,9 @@ export function ExperimentWorkspacePage() {
           </div>
 
           {/* Measurements Log Table */}
-          <section className="panel" aria-label="Журнал наблюдений">
+          <section className="panel" aria-label={t('workspace.logSectionAria')}>
             <div className="panel__header">
-              <h2 className="panel__title">Журнал измерений</h2>
+              <h2 className="panel__title">{t('workspace.logTitle')}</h2>
             </div>
             <div className="panel__body">
               <MeasurementsTable
@@ -1098,6 +1244,7 @@ export function ExperimentWorkspacePage() {
               experiment: experiment.id,
               mode,
               phase: mode === 'guided' ? research.phase : 'explore',
+              locale,
               parameters: params,
               results: computed,
               measurements: research.measurements.length,

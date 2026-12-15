@@ -1,76 +1,109 @@
+import { getCurrentLocale, translate } from '../i18n/core.js';
+
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+const NON_FALLBACK_ERROR_CODES = new Set([
+  'INVALID_PAYLOAD',
+  'SYSTEM_INSTRUCTION_FORBIDDEN',
+  'INVALID_EXPERIMENT',
+  'MESSAGE_TOO_LONG',
+  'EMPTY_MESSAGE',
+  'RATE_LIMIT_EXCEEDED',
+  'PAYLOAD_TOO_LARGE',
+]);
 
 function buildUrl(path) {
   return `${API_BASE}${path}`;
 }
 
-export async function fetchMentorHealth() {
+export async function fetchMentorHealth(locale = getCurrentLocale()) {
   try {
-    const res = await fetch(buildUrl('/api/health'));
+    const res = await fetch(buildUrl('/api/health'), {
+      headers: {
+        'Accept-Language': locale,
+      },
+    });
     if (!res.ok) throw new Error('Health check failed');
     return await res.json();
   } catch {
-    return { status: 'offline', aiMode: 'offline-demo', model: 'client-offline-fallback' };
+    return { status: 'offline', aiMode: 'offline-demo', model: 'client-offline-fallback', locale };
   }
 }
 
-function buildOfflineFallbackReply(endpointType, payload) {
-  const { experimentId, parameters, results } = payload;
+export function buildOfflineFallbackReply(endpointType, payload, locale = getCurrentLocale()) {
+  const { experimentId, parameters = {}, results = {} } = payload;
+
   if (experimentId === 'ohms-law') {
-    return (
-      `[Локальный Demo-режим: сервер недоступен] При U = ${parameters.voltage} В и R = ${parameters.resistance} Ом ` +
-      `Simulation Engine рассчитал ток I = ${results.current} А и мощность P = ${results.power} Вт.\n\n` +
-      'Как изменится ток, если уменьшить сопротивление вдвое?'
-    );
+    return translate(locale, 'mentor.offline.ohmsLaw', {
+      voltage: parameters.voltage,
+      resistance: parameters.resistance,
+      current: results.current,
+      power: results.power,
+    });
   }
   if (experimentId === 'free-fall') {
-    return (
-      `[Локальный Demo-режим: сервер недоступен] Падение с высоты ${parameters.height} м при g = ${parameters.gravity} м/с² ` +
-      `длится ${results.totalTime} с, скорость у земли — ${results.impactVelocity} м/с.\n\n` +
-      'Почему скорость растёт линейно, а пройденный путь — квадратично?'
-    );
+    return translate(locale, 'mentor.offline.freeFall', {
+      height: parameters.height,
+      gravity: parameters.gravity,
+      totalTime: results.totalTime,
+      impactVelocity: results.impactVelocity,
+    });
   }
   if (experimentId === 'projectile-motion') {
-    return (
-      `[Локальный Demo-режим: сервер недоступен] Бросок при v₀ = ${parameters.velocity} м/с и α = ${parameters.angle}° ` +
-      `даёт дальность ${results.range} м и высоту ${results.maxHeight} м.\n\n` +
-      'Какой угол запуска обеспечит максимальную дальность?'
-    );
+    return translate(locale, 'mentor.offline.projectile', {
+      velocity: parameters.velocity,
+      angle: parameters.angle,
+      range: results.range,
+      maxHeight: results.maxHeight,
+    });
   }
   if (experimentId === 'series-parallel') {
-    return (
-      `[Локальный Demo-режим: сервер недоступен] В ${parameters.circuitType === 'parallel' ? 'параллельной' : 'последовательной'} цепи ` +
-      `R_общ = ${results.rTotal} Ом, I_общ = ${results.iTotal} А.\n\nСравни общий ток с противоположным типом соединения.`
-    );
+    const circuitName =
+      parameters.circuitType === 'parallel'
+        ? translate(locale, 'mentor.offline.parallelAdj')
+        : translate(locale, 'mentor.offline.seriesAdj');
+    return translate(locale, 'mentor.offline.seriesParallel', {
+      circuitName,
+      rTotal: results.rTotal,
+      iTotal: results.iTotal,
+    });
   }
   if (experimentId === 'newtons-second-law') {
-    return (
-      `[Локальный Demo-режим: сервер недоступен] При m = ${parameters.mass} кг и F_рез = ${results.netForce} Н ` +
-      `ускорение a = ${results.acceleration} м/с².\n\nКак изменится ускорение при удвоении массы?`
-    );
+    return translate(locale, 'mentor.offline.newton', {
+      mass: parameters.mass,
+      netForce: results.netForce,
+      acceleration: results.acceleration,
+    });
   }
   if (experimentId === 'ideal-gas') {
-    return (
-      `[Локальный Demo-режим: сервер недоступен] При T = ${parameters.temperature} К, V = ${parameters.volume} л и n = ${parameters.moles} моль ` +
-      `давление газа равно ${results.pressureKpa} кПа.\n\nКак изменится давление, если уменьшить объём вдвое?`
-    );
+    return translate(locale, 'mentor.offline.idealGas', {
+      temperature: parameters.temperature,
+      volume: parameters.volume,
+      moles: parameters.moles,
+      pressureKpa: results.pressureKpa,
+    });
   }
   if (experimentId === 'wave-interference') {
-    return (
-      `[Локальный Demo-режим: сервер недоступен] При A = ${parameters.amplitude} см и Δφ = ${parameters.phaseShift}° ` +
-      `результирующая амплитуда A_рез = ${results.resultantAmplitude} см.\n\nПри каком сдвиге фаз волны полностью гасят друг друга?`
-    );
+    return translate(locale, 'mentor.offline.wave', {
+      amplitude: parameters.amplitude,
+      phaseShift: parameters.phaseShift,
+      resultantAmplitude: results.resultantAmplitude,
+    });
   }
-  return (
-    `[Локальный Demo-режим: сервер недоступен] При n₁ = ${parameters.n1}, n₂ = ${parameters.n2} и θ₁ = ${parameters.incidentAngle}° ` +
-    (results.isTotalInternalReflection
-      ? `наблюдается полное внутреннее отражение (θ_кр = ${results.criticalAngle}°).`
-      : `угол преломления составляет θ₂ = ${results.refractedAngle}°.`) +
-    '\n\nПопробуй изменить угол падения и понаблюдай за лучом.'
-  );
+
+  const outcome = results.isTotalInternalReflection
+    ? translate(locale, 'mentor.offline.refractionTir', { criticalAngle: results.criticalAngle })
+    : translate(locale, 'mentor.offline.refractionRefracted', { refractedAngle: results.refractedAngle });
+
+  return translate(locale, 'mentor.offline.refraction', {
+    n1: parameters.n1,
+    n2: parameters.n2,
+    incidentAngle: parameters.incidentAngle,
+    outcome,
+  });
 }
 
-export async function requestMentor(endpointType, payload) {
+export async function requestMentor(endpointType, payload, locale = getCurrentLocale()) {
   const pathMap = {
     explain: '/api/mentor/explain',
     chat: '/api/mentor/chat',
@@ -97,26 +130,35 @@ export async function requestMentor(endpointType, payload) {
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept-Language': locale,
+      },
       body: JSON.stringify(body),
     });
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.error || `Ошибка сервера (${res.status})`);
+      const apiErr = new Error(data.error || translate(locale, 'mentor.errors.serverError', { status: res.status }));
+      apiErr.status = res.status;
+      apiErr.errorCode = data.errorCode || null;
+      throw apiErr;
     }
     return data;
   } catch (err) {
-    if (err.message && !err.message.includes('Failed to fetch') && !err.message.includes('NetworkError')) {
-      // Return offline fallback only on network failure; rethrow validation/rate-limit errors
-      if (err.message.includes('Слишком много') || err.message.includes('Введите') || err.message.includes('длинно')) {
-        throw err;
-      }
+    if (
+      err.status === 400 ||
+      err.status === 413 ||
+      err.status === 429 ||
+      NON_FALLBACK_ERROR_CODES.has(err.errorCode)
+    ) {
+      throw err;
     }
     return {
-      reply: buildOfflineFallbackReply(endpointType, payload),
+      reply: buildOfflineFallbackReply(endpointType, payload, locale),
       aiMode: 'offline-demo',
       model: 'client-offline-fallback',
+      locale,
     };
   }
 }

@@ -1,8 +1,10 @@
 import { useChargeFlowPhase } from '../hooks/useChargeFlowPhase.js';
 import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
+import { useI18n } from '../../i18n/index.js';
 
 export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }) {
   const { circuitType, voltage, r1, r2, circuitClosed, rTotal, iTotal, i1, i2, v1, v2 } = state;
+  const { t } = useI18n();
   const phase = useChargeFlowPhase({
     active: circuitClosed && iTotal > 0,
     speed: 120,
@@ -23,21 +25,31 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
   // Animated dots along two Parallel branches
   const branch1Dots = [0, 333, 666].map((off) => {
     const speed = Math.min(2.4, 0.25 + i1 * 0.5);
-    const t = ((phase * speed + off) % 1000) / 1000;
-    return { x: 220 + t * 240, y: 120 };
+    const tNorm = ((phase * speed + off) % 1000) / 1000;
+    return { x: 220 + tNorm * 240, y: 120 };
   });
 
   const branch2Dots = [0, 333, 666].map((off) => {
     const speed = Math.min(2.4, 0.25 + i2 * 0.5);
-    const t = ((phase * speed + off) % 1000) / 1000;
-    return { x: 220 + t * 240, y: 242 };
+    const tNorm = ((phase * speed + off) % 1000) / 1000;
+    return { x: 220 + tNorm * 240, y: 242 };
   });
+
+  const voltUnit = t('stages.seriesParallel.voltUnit');
+  const ohmUnit = t('stages.seriesParallel.ohmUnit');
+  const ampUnit = t('stages.seriesParallel.ampUnit');
 
   return (
     <StageShell>
       <SvgStageCanvas
-        ariaLabel={`Схема ${isParallel ? 'параллельного' : 'последовательного'} соединения резисторов R1=${r1} Ом и R2=${r2} Ом`}
-        title="Интерактивная схема соединения резисторов"
+        ariaLabel={t('stages.seriesParallel.ariaLabel', {
+          topology: isParallel
+            ? t('stages.seriesParallel.topologyParallelGenitive')
+            : t('stages.seriesParallel.topologySeriesGenitive'),
+          r1,
+          r2,
+        })}
+        title={t('stages.seriesParallel.title')}
       >
 
         {/* Left Power Supply */}
@@ -45,12 +57,12 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
           <rect x="-36" y="-44" width="72" height="88" rx="3" fill="#FFFFFF" stroke="#17212B" strokeWidth="2.2" />
           <rect x="-28" y="-36" width="56" height="20" rx="2" fill="#17212B" />
           <text x="0" y="-22" textAnchor="middle" fontSize="11" fontFamily="IBM Plex Mono" fill="#FFFFFF" fontWeight="600">
-            {voltage} В
+            {voltage} {voltUnit}
           </text>
           <line x1="-12" y1="6" x2="12" y2="6" stroke="#17212B" strokeWidth="2.5" />
           <line x1="-7" y1="15" x2="7" y2="15" stroke="#17212B" strokeWidth="3.5" />
           <text x="0" y="34" textAnchor="middle" fontSize="9.5" fontFamily="IBM Plex Mono" fill="#505862">
-            ИСТОЧНИК
+            {t('stages.seriesParallel.source')}
           </text>
         </g>
 
@@ -60,7 +72,7 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
           onClick={onToggleCircuit}
           role="button"
           tabIndex={0}
-          aria-label={circuitClosed ? 'Разомкнуть цепь' : 'Замкнуть цепь'}
+          aria-label={circuitClosed ? t('stages.seriesParallel.openSwitchAria') : t('stages.seriesParallel.closeSwitchAria')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
@@ -82,7 +94,7 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
             strokeLinecap="round"
           />
           <text x="34" y="-30" textAnchor="middle" fontSize="10" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-            {circuitClosed ? 'ЗАМКНУТ' : 'РАЗОМКНУТ'}
+            {circuitClosed ? t('stages.seriesParallel.switchClosedWord') : t('stages.seriesParallel.switchOpenWord')}
           </text>
         </g>
 
@@ -100,10 +112,10 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
               <rect x="0" y="-18" width="115" height="36" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="2.2" />
               <rect x="10" y="-17" width="7" height="34" fill="#315BE8" />
               <text x="64" y="4" textAnchor="middle" fontSize="12" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-                R₁ = {r1} Ом
+                R₁ = {r1} {ohmUnit}
               </text>
               <text x="58" y="34" textAnchor="middle" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#315BE8" fontWeight="600">
-                U₁ = {v1} В · I₁ = {i1} А
+                U₁ = {v1} {voltUnit} · I₁ = {i1} {ampUnit}
               </text>
             </g>
             {/* Resistor R2 */}
@@ -111,10 +123,10 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
               <rect x="0" y="-18" width="115" height="36" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="2.2" />
               <rect x="10" y="-17" width="7" height="34" fill="#EF8737" />
               <text x="64" y="4" textAnchor="middle" fontSize="12" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-                R₂ = {r2} Ом
+                R₂ = {r2} {ohmUnit}
               </text>
               <text x="58" y="34" textAnchor="middle" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#B55610" fontWeight="600">
-                U₂ = {v2} В · I₂ = {i2} А
+                U₂ = {v2} {voltUnit} · I₂ = {i2} {ampUnit}
               </text>
             </g>
 
@@ -153,10 +165,10 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
               <rect x="0" y="-18" width="115" height="36" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="2.2" />
               <rect x="10" y="-17" width="7" height="34" fill="#315BE8" />
               <text x="64" y="4" textAnchor="middle" fontSize="12" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-                R₁ = {r1} Ом
+                R₁ = {r1} {ohmUnit}
               </text>
               <text x="58" y="-26" textAnchor="middle" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#315BE8" fontWeight="600">
-                I₁ = {i1} А · U₁ = {v1} В
+                I₁ = {i1} {ampUnit} · U₁ = {v1} {voltUnit}
               </text>
             </g>
 
@@ -165,10 +177,10 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
               <rect x="0" y="-18" width="115" height="36" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="2.2" />
               <rect x="10" y="-17" width="7" height="34" fill="#EF8737" />
               <text x="64" y="4" textAnchor="middle" fontSize="12" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-                R₂ = {r2} Ом
+                R₂ = {r2} {ohmUnit}
               </text>
               <text x="58" y="34" textAnchor="middle" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#B55610" fontWeight="600">
-                I₂ = {i2} А · U₂ = {v2} В
+                I₂ = {i2} {ampUnit} · U₂ = {v2} {voltUnit}
               </text>
             </g>
           </g>
@@ -179,20 +191,20 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
           <rect x="-48" y="-42" width="96" height="84" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="2" />
           <rect x="-48" y="-42" width="96" height="20" fill="#17212B" />
           <text x="0" y="-28" textAnchor="middle" fontSize="9.5" fontFamily="IBM Plex Mono" fill="#FFFFFF" fontWeight="600">
-            ОБЩИЙ ТОК
+            {t('stages.seriesParallel.totalCurrentTitle')}
           </text>
           <text x="0" y="2" textAnchor="middle" fontSize="14" fontFamily="IBM Plex Mono" fill="#315BE8" fontWeight="700">
-            {iTotal} А
+            {iTotal} {ampUnit}
           </text>
           <text x="0" y="24" textAnchor="middle" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#505862">
-            R_общ = {rTotal} Ом
+            {t('stages.seriesParallel.rTotalPrefix')} = {rTotal} {ohmUnit}
           </text>
         </g>
 
         {/* Topology Badge */}
         <rect x="285" y="14" width="295" height="26" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="1.2" />
         <text x="296" y="31" fontSize="11" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-          {isParallel ? 'ПАРАЛЛЕЛЬНАЯ ЦЕПЬ: I_общ = I₁ + I₂' : 'ПОСЛЕДОВАТЕЛЬНАЯ ЦЕПЬ: U_общ = U₁ + U₂'}
+          {isParallel ? t('stages.seriesParallel.badgeParallel') : t('stages.seriesParallel.badgeSeries')}
         </text>
       </SvgStageCanvas>
 
@@ -204,21 +216,21 @@ export function SeriesParallelStage({ state, onToggleCircuit, onSwitchTopology }
               className={`btn btn--sm ${!isParallel ? 'btn--primary' : ''}`}
               onClick={() => onSwitchTopology('series')}
             >
-              Последовательная схема
+              {t('stages.seriesParallel.btnSeries')}
             </button>
             <button
               type="button"
               className={`btn btn--sm ${isParallel ? 'btn--primary' : ''}`}
               onClick={() => onSwitchTopology('parallel')}
             >
-              Параллельная схема
+              {t('stages.seriesParallel.btnParallel')}
             </button>
             <button type="button" className="btn btn--sm" onClick={onToggleCircuit}>
-              {circuitClosed ? 'Разомкнуть ключ' : 'Замкнуть ключ'}
+              {circuitClosed ? t('stages.seriesParallel.btnOpen') : t('stages.seriesParallel.btnClose')}
             </button>
           </>
         }
-        note="Сравни I₁ и I₂ при изменении сопротивлений"
+        note={t('stages.seriesParallel.note')}
       />
     </StageShell>
   );

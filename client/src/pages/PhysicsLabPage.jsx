@@ -1,52 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EXPERIMENT_LIST } from '../simulations/index.js';
+import { useI18n } from '../i18n/index.js';
 
-const BRANCH_SECTIONS = [
-  {
-    key: 'mechanics',
-    code: 'SEC—01',
-    title: 'Mechanics & Motion',
-    subtitle: 'Механика и движение: кинематика падения, баллистика и динамика сил',
-    accent: '#315BE8',
-  },
-  {
-    key: 'electricity',
-    code: 'SEC—02',
-    title: 'Electricity & Circuits',
-    subtitle: 'Электричество и цепи: закон Ома и многоконтурные соединения',
-    accent: '#17212B',
-  },
-  {
-    key: 'optics',
-    code: 'SEC—03',
-    title: 'Optics',
-    subtitle: 'Оптика: преломление на границе сред и полное внутреннее отражение',
-    accent: '#315BE8',
-  },
-  {
-    key: 'thermodynamics',
-    code: 'SEC—04',
-    title: 'Thermodynamics',
-    subtitle: 'Термодинамика: уравнение состояния идеального газа и изотермы',
-    accent: '#B55610',
-  },
-  {
-    key: 'waves',
-    code: 'SEC—05',
-    title: 'Waves & Oscillations',
-    subtitle: 'Волны и колебания: суперпозиция, фазовый сдвиг и интерференция',
-    accent: '#315BE8',
-  },
-];
-
-const BRANCH_FILTERS = [
-  { key: 'all', label: 'Все разделы (8)' },
-  { key: 'mechanics', label: 'Mechanics & Motion' },
-  { key: 'electricity', label: 'Electricity & Circuits' },
-  { key: 'optics', label: 'Optics' },
-  { key: 'thermodynamics', label: 'Thermodynamics' },
-  { key: 'waves', label: 'Waves & Oscillations' },
+const BRANCH_META = [
+  { key: 'mechanics', code: 'SEC—01', accent: '#315BE8' },
+  { key: 'electricity', code: 'SEC—02', accent: '#17212B' },
+  { key: 'optics', code: 'SEC—03', accent: '#315BE8' },
+  { key: 'thermodynamics', code: 'SEC—04', accent: '#B55610' },
+  { key: 'waves', code: 'SEC—05', accent: '#315BE8' },
 ];
 
 function ExperimentThumbnail({ id }) {
@@ -137,13 +99,26 @@ function ExperimentThumbnail({ id }) {
 
 export function PhysicsLabPage() {
   const [branch, setBranch] = useState('all');
+  const { t, getExperiment } = useI18n();
 
   useEffect(() => {
-    document.title = 'Physics Lab — 8 экспериментов | Virtual Science Lab';
-  }, []);
+    document.title = t('meta.titles.physicsLab');
+  }, [t]);
+
+  const branchSections = BRANCH_META.map((sec) => ({
+    ...sec,
+    title: t(`physicsLab.branches.${sec.key}.title`),
+    subtitle: t(`physicsLab.branches.${sec.key}.subtitle`),
+    filterLabel: t(`physicsLab.branches.${sec.key}.filterLabel`),
+  }));
+
+  const branchFilters = [
+    { key: 'all', label: t('physicsLab.filterAll') },
+    ...branchSections.map((sec) => ({ key: sec.key, label: sec.filterLabel })),
+  ];
 
   const visibleSections =
-    branch === 'all' ? BRANCH_SECTIONS : BRANCH_SECTIONS.filter((sec) => sec.key === branch);
+    branch === 'all' ? branchSections : branchSections.filter((sec) => sec.key === branch);
 
   return (
     <div className="container" style={{ paddingBlock: '2rem 4rem' }}>
@@ -160,12 +135,12 @@ export function PhysicsLabPage() {
         }}
       >
         <div>
-          <span className="eyebrow">LAB—01 · PHYSICS LAB · 5 НАПРАВЛЕНИЙ</span>
-          <h1 style={{ fontSize: 'var(--text-2xl)', marginTop: '0.25rem' }}>Каталог физических экспериментов</h1>
+          <span className="eyebrow">{t('physicsLab.eyebrow')}</span>
+          <h1 style={{ fontSize: 'var(--text-2xl)', marginTop: '0.25rem' }}>{t('physicsLab.title')}</h1>
         </div>
 
-        <div className="segmented" role="group" aria-label="Фильтр по разделу физики">
-          {BRANCH_FILTERS.map((f) => (
+        <div className="segmented" role="group" aria-label={t('physicsLab.filterAria')}>
+          {branchFilters.map((f) => (
             <button
               key={f.key}
               type="button"
@@ -180,7 +155,7 @@ export function PhysicsLabPage() {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2.25rem' }}>
         {visibleSections.map((sec) => {
-          const items = EXPERIMENT_LIST.filter((e) => e.branchKey === sec.key);
+          const items = EXPERIMENT_LIST.filter((e) => e.branchKey === sec.key).map((rawExp) => getExperiment(rawExp));
           return (
             <section key={sec.key} aria-labelledby={`sec-${sec.key}`}>
               <div
@@ -215,7 +190,7 @@ export function PhysicsLabPage() {
                       <div className="panel__header">
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                           <span className="eyebrow">{exp.code}</span>
-                          <span className="badge badge--live">AVAILABLE</span>
+                          <span className="badge badge--live">{t('common.available')}</span>
                         </div>
                         <span className="badge badge--blue">{exp.formula}</span>
                       </div>
@@ -223,7 +198,7 @@ export function PhysicsLabPage() {
                       <div className="panel__body" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                         <h3 style={{ fontSize: '1.15rem' }}>{exp.title}</h3>
                         <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
-                          <strong>Цель:</strong> {exp.guided.objective}
+                          <strong>{t('physicsLab.goalLabel')}</strong> {exp.guided.objective}
                         </p>
                         {exp.quantities ? (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
@@ -246,10 +221,10 @@ export function PhysicsLabPage() {
                       }}
                     >
                       <Link to={`/labs/physics/${exp.id}?mode=guided`} className="btn btn--primary btn--sm">
-                        Guided Research
+                        {t('physicsLab.guidedBtn')}
                       </Link>
                       <Link to={`/labs/physics/${exp.id}?mode=free`} className="btn btn--sm">
-                        Свободно
+                        {t('physicsLab.freeBtn')}
                       </Link>
                     </div>
                   </article>

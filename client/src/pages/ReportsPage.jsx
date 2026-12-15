@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteReport, listReports } from '../services/reportStorage.js';
+import { getExperimentById } from '../simulations/index.js';
+import { useI18n } from '../i18n/index.js';
 
 export function ReportsPage() {
   const [reports, setReports] = useState([]);
+  const { t, intlLocale, getExperiment } = useI18n();
 
   useEffect(() => {
-    document.title = 'Научные отчёты | Virtual Science Lab';
     setReports(listReports());
   }, []);
+
+  useEffect(() => {
+    document.title = t('meta.titles.reports');
+  }, [t]);
 
   const handleDelete = (id) => {
     setReports(deleteReport(id));
@@ -29,57 +35,60 @@ export function ReportsPage() {
         }}
       >
         <div>
-          <span className="eyebrow">LAB ARCHIVE · LOCALSTORAGE</span>
-          <h1 style={{ fontSize: 'var(--text-2xl)', marginTop: '0.25rem' }}>Научные отчёты</h1>
+          <span className="eyebrow">{t('reports.eyebrow')}</span>
+          <h1 style={{ fontSize: 'var(--text-2xl)', marginTop: '0.25rem' }}>{t('reports.title')}</h1>
         </div>
         <Link to="/labs/physics" className="btn btn--primary">
-          Провести новое исследование
+          {t('reports.newResearch')}
         </Link>
       </div>
 
       {reports.length === 0 ? (
         <div className="panel">
           <div className="panel__body" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', maxWidth: '620px' }}>
-            <h2>Пока нет сохранённых отчётов</h2>
+            <h2>{t('reports.emptyTitle')}</h2>
             <p style={{ color: 'var(--ink-secondary)' }}>
-              Пройдите любой эксперимент в режиме <strong>Исследование (Guided)</strong>: выдвиньте гипотезу,
-              соберите не менее двух замеров, обсудите данные с AI Lab Mentor и сформулируйте вывод. После этого
-              система сформирует готовый отчёт с возможностью печати в PDF.
+              {t('reports.emptyDescBefore')} <strong>{t('reports.emptyDescMode')}</strong>
+              {t('reports.emptyDescAfter')}
             </p>
             <div>
               <Link to="/labs/physics/ohms-law?mode=guided" className="btn btn--blue">
-                Начать исследование: Закон Ома →
+                {t('reports.startOhms')}
               </Link>
             </div>
           </div>
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
-          {reports.map((rep) => (
-            <article key={rep.id} className="panel">
-              <div className="panel__header">
-                <span className="badge badge--blue">{rep.experimentCode}</span>
-                <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)' }}>
-                  {new Date(rep.createdAt).toLocaleDateString('ru-RU')}
-                </span>
-              </div>
-              <div className="panel__body" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                <h2 style={{ fontSize: '1.1rem' }}>{rep.experimentTitle}</h2>
-                <p style={{ fontSize: '0.875rem', color: 'var(--ink-secondary)' }}>
-                  <strong>Вывод:</strong> {rep.conclusion.slice(0, 140)}
-                  {rep.conclusion.length > 140 ? '…' : ''}
-                </p>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
-                  <Link to={`/reports/${rep.id}`} className="btn btn--primary btn--sm">
-                    Открыть отчёт
-                  </Link>
-                  <button type="button" className="btn btn--sm" onClick={() => handleDelete(rep.id)}>
-                    Удалить
-                  </button>
+          {reports.map((rep) => {
+            const localizedExp = getExperiment(getExperimentById(rep.experimentId));
+            const title = localizedExp?.title || rep.experimentTitle;
+            return (
+              <article key={rep.id} className="panel">
+                <div className="panel__header">
+                  <span className="badge badge--blue">{rep.experimentCode}</span>
+                  <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)' }}>
+                    {new Date(rep.createdAt).toLocaleDateString(intlLocale)}
+                  </span>
                 </div>
-              </div>
-            </article>
-          ))}
+                <div className="panel__body" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <h2 style={{ fontSize: '1.1rem' }}>{title}</h2>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--ink-secondary)' }}>
+                    <strong>{t('reports.conclusionLabel')}</strong> {rep.conclusion.slice(0, 140)}
+                    {rep.conclusion.length > 140 ? '…' : ''}
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
+                    <Link to={`/reports/${rep.id}`} className="btn btn--primary btn--sm">
+                      {t('reports.openReport')}
+                    </Link>
+                    <button type="button" className="btn btn--sm" onClick={() => handleDelete(rep.id)}>
+                      {t('reports.deleteBtn')}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

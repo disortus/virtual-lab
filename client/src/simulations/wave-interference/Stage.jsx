@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { sampleWaves } from './model.js';
 import { StageShell, StageToolbar } from '../components/StageShell.jsx';
 import { PauseIcon, PlayIcon } from '../../components/ui/Icons.jsx';
+import { useI18n } from '../../i18n/index.js';
 
 export function WaveInterferenceStage({ params, state }) {
   const [running, setRunning] = useState(true);
+  const { t } = useI18n();
   const canvasRef = useRef(null);
   const paramsRef = useRef(params);
   const stateRef = useRef(state);
@@ -13,6 +15,16 @@ export function WaveInterferenceStage({ params, state }) {
   paramsRef.current = params;
   stateRef.current = state;
   runningRef.current = running;
+
+  const labelsRef = useRef(null);
+  labelsRef.current = {
+    cmUnit: t('stages.wave.cmUnit'),
+    meterUnit: t('stages.wave.meterUnit'),
+    legendResultant: (amp) => t('stages.wave.legendResultant', { amp }),
+    constructive: t('stages.wave.constructive'),
+    destructive: t('stages.wave.destructive'),
+    partial: t('stages.wave.partial'),
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -40,6 +52,7 @@ export function WaveInterferenceStage({ params, state }) {
 
       const p = paramsRef.current;
       const s = stateRef.current;
+      const lbl = labelsRef.current;
       const pts = sampleWaves({ ...p, time: simTime, samples: 120 });
 
       const toX = (xVal) => padL + (xVal / 12) * plotW;
@@ -91,13 +104,13 @@ export function WaveInterferenceStage({ params, state }) {
       ctx.fillStyle = '#505862';
       ctx.font = '10px "IBM Plex Mono", monospace';
       ctx.textAlign = 'right';
-      ctx.fillText('+6 см', padL - 6, toY(6) + 3);
+      ctx.fillText(`+6 ${lbl.cmUnit}`, padL - 6, toY(6) + 3);
       ctx.fillText('0', padL - 6, midY + 3);
-      ctx.fillText('−6 см', padL - 6, toY(-6) + 3);
+      ctx.fillText(`−6 ${lbl.cmUnit}`, padL - 6, toY(-6) + 3);
       ctx.textAlign = 'center';
       for (const xm of [0, 3, 6, 9, 12]) {
         const px = toX(xm);
-        ctx.fillText(`${xm} м`, px, 342);
+        ctx.fillText(`${xm} ${lbl.meterUnit}`, px, 342);
       }
 
       // Wave 1 (Blue dashed)
@@ -150,16 +163,16 @@ export function WaveInterferenceStage({ params, state }) {
       ctx.fillStyle = '#315BE8';
       ctx.fillText('--- y₁', padL + 10, 31);
       ctx.fillStyle = '#B55610';
-      ctx.fillText('--- y₂ (Δφ=' + p.phaseShift + '°)', padL + 72, 31);
+      ctx.fillText(`--- y₂ (Δφ=${p.phaseShift}°)`, padL + 72, 31);
       ctx.fillStyle = '#17212B';
-      ctx.fillText('━━ y₁ + y₂ (A_рез = ' + s.resultantAmplitude + ' см)', padL + 215, 31);
+      ctx.fillText(lbl.legendResultant(s.resultantAmplitude), padL + 215, 31);
 
       const typeLabel =
         s.interferenceType === 'constructive'
-          ? 'УСИЛЕНИЕ'
+          ? lbl.constructive
           : s.interferenceType === 'destructive'
-            ? 'ГАШЕНИЕ'
-            : 'ЧАСТИЧНАЯ';
+            ? lbl.destructive
+            : lbl.partial;
       ctx.textAlign = 'right';
       ctx.fillStyle = s.interferenceType === 'destructive' ? '#B55610' : '#315BE8';
       ctx.fillText(typeLabel, padL + plotW - 10, 31);
@@ -178,7 +191,11 @@ export function WaveInterferenceStage({ params, state }) {
         width={660}
         height={355}
         role="img"
-        aria-label={`Волновой осциллограф: амплитуда ${params.amplitude} см, сдвиг фаз ${params.phaseShift}°, результирующая амплитуда ${state.resultantAmplitude} см`}
+        aria-label={t('stages.wave.ariaLabel', {
+          amplitude: params.amplitude,
+          phaseShift: params.phaseShift,
+          resultantAmplitude: state.resultantAmplitude,
+        })}
         style={{
           width: '100%',
           height: 'auto',
@@ -192,10 +209,10 @@ export function WaveInterferenceStage({ params, state }) {
         controls={
           <button type="button" className="btn btn--primary btn--sm" onClick={() => setRunning((r) => !r)}>
             {running ? <PauseIcon /> : <PlayIcon />}
-            {running ? 'Пауза осциллографа' : 'Возобновить волны'}
+            {running ? t('stages.wave.btnPause') : t('stages.wave.btnResume')}
           </button>
         }
-        note="Сложение двух когерентных волн: A_рез = 2A·|cos(Δφ/2)|"
+        note={t('stages.wave.note')}
       />
     </StageShell>
   );

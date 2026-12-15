@@ -1,11 +1,13 @@
+import { getCurrentLocale, translate } from '../i18n/core.js';
+
 const REPORTS_KEY = 'vsl_reports_v1';
 
-export function validateReportInput(reportInput) {
+export function validateReportInput(reportInput, locale = getCurrentLocale()) {
   if (!reportInput || typeof reportInput !== 'object') {
-    throw new Error('Некорректные данные отчёта.');
+    throw new Error(translate(locale, 'reports.errors.invalidInput'));
   }
   if (!Array.isArray(reportInput.measurements) || reportInput.measurements.length < 1) {
-    throw new Error('Нельзя сохранить отчёт без измерений. Добавьте хотя бы один замер на стенде.');
+    throw new Error(translate(locale, 'reports.errors.emptyMeasurements'));
   }
   return true;
 }
@@ -25,8 +27,8 @@ export function getReportById(id) {
   return listReports().find((r) => r.id === id) || null;
 }
 
-export function saveReport(reportInput) {
-  validateReportInput(reportInput);
+export function saveReport(reportInput, locale = getCurrentLocale()) {
+  validateReportInput(reportInput, locale);
 
   const existing = listReports();
   const report = {

@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, DICTIONARIES, normalizeLocale } from '../i18n/core.js';
+
 export const PARAMETER_META = {
   voltage: { label: 'Напряжение источника', symbol: 'U', unit: 'В' },
   resistance: { label: 'Сопротивление резистора', symbol: 'R', unit: 'Ом' },
@@ -40,10 +42,15 @@ export const PARAMETER_META = {
   phaseShift: { label: 'Разность фаз', symbol: 'Δφ', unit: '°' },
 };
 
-export function formatReportParameters(parameters = {}) {
+export function formatReportParameters(parameters = {}, locale = DEFAULT_LOCALE) {
+  const norm = normalizeLocale(locale);
+  const localizedParams = DICTIONARIES[norm]?.parameters || {};
+
   return Object.entries(parameters).map(([key, value]) => {
-    const meta = PARAMETER_META[key];
-    if (!meta) {
+    const baseMeta = PARAMETER_META[key];
+    const locMeta = localizedParams[key];
+
+    if (!baseMeta && !locMeta) {
       return {
         key,
         label: key,
@@ -51,14 +58,28 @@ export function formatReportParameters(parameters = {}) {
         formattedValue: String(value),
       };
     }
-    const formatted = meta.format
-      ? meta.format(value)
-      : `${value}${meta.unit ? ` ${meta.unit}` : ''}`;
+
+    const label = locMeta?.label ?? baseMeta?.label ?? key;
+    const symbol = locMeta?.symbol ?? baseMeta?.symbol ?? key;
+    const unit = locMeta?.unit ?? baseMeta?.unit ?? '';
+
+    let formatted;
+    if (key === 'circuitClosed') {
+      formatted = value ? locMeta?.trueLabel || 'Замкнута' : locMeta?.falseLabel || 'Разомкнута';
+    } else if (key === 'circuitType') {
+      formatted = value === 'parallel' ? locMeta?.parallelLabel || 'Параллельное' : locMeta?.seriesLabel || 'Последовательное';
+    } else if (key === 'chartMode') {
+      formatted = value === 'I_vs_R' ? 'I(R)' : 'I(U)';
+    } else if (baseMeta?.format) {
+      formatted = baseMeta.format(value);
+    } else {
+      formatted = `${value}${unit ? ` ${unit}` : ''}`;
+    }
 
     return {
       key,
-      label: meta.label,
-      symbol: meta.symbol,
+      label,
+      symbol,
       formattedValue: formatted,
     };
   });

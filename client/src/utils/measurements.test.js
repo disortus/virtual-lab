@@ -9,6 +9,7 @@ import {
   tryAddMeasurement,
 } from './measurements.js';
 import { getReportById, listReports, saveReport, validateReportInput } from '../services/reportStorage.js';
+import { formatReportParameters } from './parameterFormatter.js';
 
 function createMemoryStorage(initial = {}) {
   const store = new Map(Object.entries(initial));
@@ -161,4 +162,40 @@ test('formatMeasurementCell separates undefined critical angle and TIR status cl
   assert.equal(formatMeasurementCell('criticalAngle', 41.81), '41.81');
   assert.equal(formatMeasurementCell('isTotalInternalReflection', true), 'Да');
   assert.equal(formatMeasurementCell('refractedAngle', null), '—');
+});
+
+test('formatMeasurementCell translates boolean, topology, and preserves em-dash across ru, en, kk', () => {
+  assert.equal(formatMeasurementCell('isTotalInternalReflection', true, 'en'), 'Yes');
+  assert.equal(formatMeasurementCell('isTotalInternalReflection', false, 'en'), 'No');
+  assert.equal(formatMeasurementCell('criticalAngle', null, 'en'), '—');
+  assert.equal(formatMeasurementCell('circuitType', 'parallel', 'en'), 'Parallel');
+  assert.equal(formatMeasurementCell('circuitType', 'series', 'en'), 'Series');
+
+  assert.equal(formatMeasurementCell('isTotalInternalReflection', true, 'kk'), 'Иә');
+  assert.equal(formatMeasurementCell('isTotalInternalReflection', false, 'kk'), 'Жоқ');
+  assert.equal(formatMeasurementCell('criticalAngle', null, 'kk'), '—');
+  assert.equal(formatMeasurementCell('circuitType', 'parallel', 'kk'), 'Параллель');
+  assert.equal(formatMeasurementCell('circuitType', 'series', 'kk'), 'Тізбектей');
+});
+
+test('formatReportParameters and validateReportInput localize labels, units, and errors across ru, en, kk', () => {
+  const enFormatted = formatReportParameters(
+    { voltage: 12, resistance: 20, circuitClosed: true, circuitType: 'parallel' },
+    'en'
+  );
+  assert.equal(enFormatted.find((p) => p.key === 'voltage')?.formattedValue, '12 V');
+  assert.equal(enFormatted.find((p) => p.key === 'resistance')?.formattedValue, '20 Ω');
+  assert.equal(enFormatted.find((p) => p.key === 'circuitClosed')?.formattedValue, 'Closed');
+  assert.equal(enFormatted.find((p) => p.key === 'circuitType')?.formattedValue, 'Parallel');
+
+  const kkFormatted = formatReportParameters(
+    { voltage: 12, resistance: 20, circuitClosed: false, circuitType: 'series' },
+    'kk'
+  );
+  assert.equal(kkFormatted.find((p) => p.key === 'voltage')?.formattedValue, '12 В');
+  assert.equal(kkFormatted.find((p) => p.key === 'circuitClosed')?.formattedValue, 'Ажыратылған');
+  assert.equal(kkFormatted.find((p) => p.key === 'circuitType')?.formattedValue, 'Тізбектей');
+
+  assert.throws(() => validateReportInput({ measurements: [] }, 'en'), /Cannot save a report without measurements/);
+  assert.throws(() => validateReportInput({ measurements: [] }, 'kk'), /Өлшемдерсіз есепті сақтауға болмайды/);
 });

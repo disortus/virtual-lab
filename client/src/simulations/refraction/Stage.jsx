@@ -1,11 +1,12 @@
 import { degToRad } from '../utils.js';
 import { StageShell, SvgStageCanvas } from '../components/StageShell.jsx';
+import { useI18n } from '../../i18n/index.js';
 
-function describeMedium(n) {
-  if (n <= 1.05) return 'Воздух';
-  if (n <= 1.38) return 'Вода';
-  if (n <= 1.65) return 'Стекло';
-  return 'Алмаз / плотная';
+function getMediumKey(n) {
+  if (n <= 1.05) return 'air';
+  if (n <= 1.38) return 'water';
+  if (n <= 1.65) return 'glass';
+  return 'diamondDense';
 }
 
 function buildAngleSectorPath(cx, cy, r, startAngleDeg, endAngleDeg) {
@@ -22,6 +23,7 @@ function buildAngleSectorPath(cx, cy, r, startAngleDeg, endAngleDeg) {
 export function RefractionStage({ state }) {
   const { incidentAngle, reflectedAngle, refractedAngle, n1, n2, criticalAngle, isTotalInternalReflection, reflectance } =
     state;
+  const { t } = useI18n();
 
   const cx = 330;
   const cy = 182;
@@ -49,11 +51,17 @@ export function RefractionStage({ state }) {
   // Protractor ticks every 15 deg
   const ticks = Array.from({ length: 24 }, (_, i) => i * 15);
 
+  const medium1Name = t(`stages.refraction.media.${getMediumKey(n1)}`);
+  const medium2Name = t(`stages.refraction.media.${getMediumKey(n2)}`);
+  const ariaOutcome = isTotalInternalReflection
+    ? t('stages.refraction.ariaTir')
+    : t('stages.refraction.ariaRefracted', { refractedAngle });
+
   return (
     <StageShell>
       <SvgStageCanvas
-        ariaLabel={`Оптический стенд: n1=${n1}, n2=${n2}, угол падения ${incidentAngle}°, ${isTotalInternalReflection ? 'полное внутреннее отражение' : `угол преломления ${refractedAngle}°`}`}
-        title="Оптический гониометр: закон Снеллиуса"
+        ariaLabel={t('stages.refraction.ariaLabel', { n1, n2, incidentAngle, outcome: ariaOutcome })}
+        title={t('stages.refraction.title')}
       >
 
         {/* Two Optical Media */}
@@ -76,7 +84,7 @@ export function RefractionStage({ state }) {
           return <line key={deg} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#505862" strokeWidth={deg % 30 === 0 ? 1.4 : 0.9} />;
         })}
         <text x={cx + 6} y={cy - protR - 6} fontSize="9.5" fontFamily="IBM Plex Mono" fill="#505862">
-          0° (НОРМАЛЬ)
+          {t('stages.refraction.normalLabel')}
         </text>
         <text x={cx + protR + 6} y={cy - 6} fontSize="9.5" fontFamily="IBM Plex Mono" fill="#505862">
           90°
@@ -117,7 +125,7 @@ export function RefractionStage({ state }) {
           <g>
             <line x1={cx} y1={cy} x2={critX} y2={critY} stroke="#B55610" strokeWidth="1.4" strokeDasharray="4 3" />
             <text x={critX - 6} y={critY - 6} textAnchor="end" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#B55610" fontWeight="600">
-              θ_кр = {criticalAngle}°
+              {t('stages.refraction.criticalPrefix')} = {criticalAngle}°
             </text>
           </g>
         ) : null}
@@ -142,7 +150,7 @@ export function RefractionStage({ state }) {
           strokeOpacity={isTotalInternalReflection ? 1 : Math.max(0.32, reflectance)}
         />
         <text x={Math.min(646, refX + 10)} y={Math.max(22, refY - 8)} fontSize="11" fontFamily="IBM Plex Mono" fill="#505862" fontWeight="600">
-          θ_отр = {reflectedAngle}°
+          {t('stages.refraction.reflectedPrefix')} = {reflectedAngle}°
         </text>
 
         {/* Refracted Ray — strictly NOT drawn during Total Internal Reflection */}
@@ -159,7 +167,7 @@ export function RefractionStage({ state }) {
         <g transform="translate(14, 14)">
           <rect width="194" height="38" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="1.2" />
           <text x="10" y="16" fontSize="10" fontFamily="IBM Plex Mono" fill="#505862">
-            СРЕДА 1 ({describeMedium(n1)})
+            {t('stages.refraction.medium1Card', { name: medium1Name })}
           </text>
           <text x="10" y="31" fontSize="12" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="700">
             n₁ = {n1.toFixed(2)}
@@ -169,7 +177,7 @@ export function RefractionStage({ state }) {
         <g transform={`translate(14, ${cy + 14})`}>
           <rect width="194" height="38" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="1.2" />
           <text x="10" y="16" fontSize="10" fontFamily="IBM Plex Mono" fill="#505862">
-            СРЕДА 2 ({describeMedium(n2)})
+            {t('stages.refraction.medium2Card', { name: medium2Name })}
           </text>
           <text x="10" y="31" fontSize="12" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="700">
             n₂ = {n2.toFixed(2)}
@@ -178,21 +186,21 @@ export function RefractionStage({ state }) {
 
         {/* TIR Warning Panel */}
         {isTotalInternalReflection ? (
-          <g transform="translate(382, 296)">
-            <rect width="264" height="50" rx="2" fill="#FFFFFF" stroke="#B55610" strokeWidth="2" />
+          <g transform="translate(372, 296)">
+            <rect width="274" height="50" rx="2" fill="#FFFFFF" stroke="#B55610" strokeWidth="2" />
             <text x="12" y="20" fontSize="11" fontFamily="IBM Plex Mono" fill="#B55610" fontWeight="700">
-              ПОЛНОЕ ВНУТРЕННЕЕ ОТРАЖЕНИЕ
+              {t('stages.refraction.tirTitle')}
             </text>
             <text x="12" y="39" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#17212B">
-              θ₁ ({incidentAngle}°) ≥ θ_кр ({criticalAngle}°) · преломления нет
+              {t('stages.refraction.tirDesc', { incidentAngle, criticalAngle })}
             </text>
           </g>
         ) : null}
       </SvgStageCanvas>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.78rem', color: 'var(--ink-secondary)' }} className="mono">
-        <span>Оранжевый — падающий и отражённый лучи</span>
-        <span>Синий — преломлённый луч (исчезает при ПВО)</span>
+        <span>{t('stages.refraction.legendIncident')}</span>
+        <span>{t('stages.refraction.legendRefracted')}</span>
       </div>
     </StageShell>
   );

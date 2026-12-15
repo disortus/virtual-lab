@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useI18n } from '../../i18n/index.js';
 import {
   Chart,
   LineController,
@@ -16,6 +17,7 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, Title, To
 export function ScientificChart({ title, xLabel, yLabel, datasets, caption }) {
   const canvasRef = useRef(null);
   const chartInstanceRef = useRef(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -120,7 +122,7 @@ export function ScientificChart({ title, xLabel, yLabel, datasets, caption }) {
   return (
     <figure style={{ margin: 0 }}>
       <div style={{ position: 'relative', height: '240px', width: '100%' }}>
-        <canvas ref={canvasRef} role="img" aria-label={title || 'Научный график эксперимента'} />
+        <canvas ref={canvasRef} role="img" aria-label={title || t('workspace.chartDefaultAria')} />
       </div>
       {caption ? (
         <figcaption className="chart-caption" style={{ marginTop: '0.5rem' }}>

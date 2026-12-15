@@ -4,8 +4,10 @@ import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
 import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
 import { STAGE_COLORS, StageTelemetryCard } from '../components/SvgPrimitives.jsx';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
+import { useI18n } from '../../i18n/index.js';
 
 export function ProjectileStage({ params, measurements = [], onLiveStateChange }) {
+  const { t } = useI18n();
   const full = calculateProjectile(params);
   const curve = generateProjectileTrajectory(params);
 
@@ -60,12 +62,15 @@ export function ProjectileStage({ params, measurements = [], onLiveStateChange }
   const arcY = bottom - Math.sin(rad) * arcR;
 
   const gridFractions = [0.25, 0.5, 0.75, 1];
+  const mUnit = t('stages.projectile.meterUnit');
+  const sUnit = t('stages.projectile.secUnit');
+  const vUnit = t('stages.projectile.velUnit');
 
   return (
     <StageShell>
       <SvgStageCanvas
-        ariaLabel={`Баллистическая траектория под углом ${params.angle}° со скоростью ${params.velocity} м/с`}
-        title="Баллистический стенд с разложением вектора скорости"
+        ariaLabel={t('stages.projectile.ariaLabel', { angle: params.angle, velocity: params.velocity })}
+        title={t('stages.projectile.title')}
       >
 
         {/* Coordinate Grid & Tick Values */}
@@ -76,11 +81,11 @@ export function ProjectileStage({ params, measurements = [], onLiveStateChange }
             <g key={f}>
               <line x1={gx} y1={top} x2={gx} y2={bottom} stroke="rgba(23,33,43,0.1)" strokeDasharray="3 3" />
               <text x={gx} y={bottom + 16} textAnchor="middle" fontSize="10" fontFamily="IBM Plex Mono" fill="#505862">
-                {Math.round(maxX * f)} м
+                {Math.round(maxX * f)} {mUnit}
               </text>
               <line x1={left} y1={gy} x2={right} y2={gy} stroke="rgba(23,33,43,0.1)" strokeDasharray="3 3" />
               <text x={left - 8} y={gy + 3} textAnchor="end" fontSize="10" fontFamily="IBM Plex Mono" fill="#505862">
-                {Math.round(maxY * f)} м
+                {Math.round(maxY * f)} {mUnit}
               </text>
             </g>
           );
@@ -111,13 +116,13 @@ export function ProjectileStage({ params, measurements = [], onLiveStateChange }
         <line x1={apexX} y1={apexY} x2={apexX} y2={bottom} stroke="rgba(239,135,55,0.5)" strokeDasharray="3 3" />
         <circle cx={apexX} cy={apexY} r="4" fill="#EF8737" />
         <text x={apexX} y={Math.max(18, apexY - 8)} textAnchor="middle" fontSize="11" fontFamily="IBM Plex Mono" fill="#B55610" fontWeight="600">
-          H = {full.maxHeight} м
+          H = {full.maxHeight} {mUnit}
         </text>
 
         {/* Range Callout */}
         <circle cx={toSvgX(full.range)} cy={bottom} r="4.5" fill="#17212B" />
         <text x={toSvgX(full.range)} y={bottom + 32} textAnchor="middle" fontSize="11" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-          L = {full.range} м
+          L = {full.range} {mUnit}
         </text>
 
         {/* Launcher Base, Angle Arc & Initial Decomposition */}
@@ -154,11 +159,11 @@ export function ProjectileStage({ params, measurements = [], onLiveStateChange }
           height={88}
           rowStartY={38}
           rowGap={18.5}
-          title="ВЕКТОР СКОРОСТИ v(t)"
+          title={t('stages.projectile.telemetryTitle')}
           rows={[
-            { text: `t = ${live.time} / ${full.flightTime} с` },
-            { text: `vx = ${live.vx} м/с · vy = ${live.vy} м/с`, color: STAGE_COLORS.blue, weight: '600' },
-            { text: `|v| = ${live.speed} м/с`, weight: '600' },
+            { text: `t = ${live.time} / ${full.flightTime} ${sUnit}` },
+            { text: `vx = ${live.vx} ${vUnit} · vy = ${live.vy} ${vUnit}`, color: STAGE_COLORS.blue, weight: '600' },
+            { text: `|v| = ${live.speed} ${vUnit}`, weight: '600' },
           ]}
         />
       </SvgStageCanvas>
@@ -168,15 +173,21 @@ export function ProjectileStage({ params, measurements = [], onLiveStateChange }
           <>
             <button type="button" className="btn btn--primary btn--sm" onClick={handlePlayPause}>
               {running ? <PauseIcon /> : <PlayIcon />}
-              {running ? 'Пауза' : live.isLanded ? 'Повторить запуск' : elapsedTime > 0 ? 'Продолжить' : 'Запустить'}
+              {running
+                ? t('stages.projectile.btnPause')
+                : live.isLanded
+                  ? t('stages.projectile.btnRepeat')
+                  : elapsedTime > 0
+                    ? t('stages.projectile.btnResume')
+                    : t('stages.projectile.btnStart')}
             </button>
             <button type="button" className="btn btn--sm" onClick={handleReset}>
               <ResetIcon />
-              Сброс
+              {t('stages.projectile.btnReset')}
             </button>
           </>
         }
-        note="Во время полёта показаны vx (синий), vy (оранжевый) и результирующий v (чёрный)"
+        note={t('stages.projectile.note')}
       />
     </StageShell>
   );

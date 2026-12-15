@@ -1,12 +1,15 @@
 import { formatMeasurementCell } from '../../utils/measurements.js';
+import { useI18n } from '../../i18n/index.js';
 
 export function MeasurementsTable({ columns, measurements, onRemove, onClear }) {
+  const { locale, t } = useI18n();
+
   if (!measurements || measurements.length === 0) {
     return (
       <div className="panel panel--muted">
         <div className="panel__body" style={{ fontSize: '0.875rem', color: 'var(--ink-secondary)' }}>
-          Журнал измерений пуст. Измените параметры установки и нажмите{' '}
-          <strong>«Зафиксировать замер»</strong>, чтобы сравнить результаты и построить таблицу наблюдений.
+          {t('measurements.emptyBefore')} <strong>{t('measurements.emptyAction')}</strong>
+          {t('measurements.emptyAfter')}
         </div>
       </div>
     );
@@ -15,16 +18,16 @@ export function MeasurementsTable({ columns, measurements, onRemove, onClear }) 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-        <span className="eyebrow">Зафиксированные прогоны ({measurements.length})</span>
+        <span className="eyebrow">{t('measurements.recordedRuns', { count: measurements.length })}</span>
         {onClear ? (
           <button type="button" className="btn btn--sm" onClick={onClear}>
-            Очистить журнал
+            {t('measurements.clearLog')}
           </button>
         ) : null}
       </div>
       <div className="table-scroll">
         <table className="data-table">
-          <caption>Таблица экспериментальных замеров (Simulation Engine)</caption>
+          <caption>{t('measurements.tableCaption')}</caption>
           <thead>
             <tr>
               <th scope="col">#</th>
@@ -33,7 +36,7 @@ export function MeasurementsTable({ columns, measurements, onRemove, onClear }) 
                   {col.label}
                 </th>
               ))}
-              {onRemove ? <th scope="col">Действие</th> : null}
+              {onRemove ? <th scope="col">{t('measurements.actionCol')}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -44,7 +47,7 @@ export function MeasurementsTable({ columns, measurements, onRemove, onClear }) 
                   const val = m.values?.[col.key] ?? m.results?.[col.key] ?? m.parameters?.[col.key];
                   return (
                     <td key={col.key} className="num">
-                      {formatMeasurementCell(col.key, val)}
+                      {formatMeasurementCell(col.key, val, locale)}
                     </td>
                   );
                 })}
@@ -54,9 +57,9 @@ export function MeasurementsTable({ columns, measurements, onRemove, onClear }) 
                       type="button"
                       className="btn btn--sm"
                       onClick={() => onRemove(m.id)}
-                      aria-label={`Удалить замер ${idx + 1}`}
+                      aria-label={t('measurements.removeAria', { index: idx + 1 })}
                     >
-                      Удалить
+                      {t('measurements.removeBtn')}
                     </button>
                   </td>
                 ) : null}

@@ -4,8 +4,10 @@ import { useSimulationTimer } from '../hooks/useSimulationTimer.js';
 import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
 import { STAGE_COLORS, StageTelemetryCard } from '../components/SvgPrimitives.jsx';
 import { PauseIcon, PlayIcon, ResetIcon } from '../../components/ui/Icons.jsx';
+import { useI18n } from '../../i18n/index.js';
 
 export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
+  const { t } = useI18n();
   const full = calculateNewtonsSecondLaw(params);
   const { elapsedTime, running, playPause: handlePlayPause, reset: handleReset } = useSimulationTimer({
     duration: full.timeToEnd,
@@ -33,13 +35,23 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
   const netLen = Math.min(115, (full.netForce / 200) * 115);
 
   const meterTicks = [0, 10, 20, 30, 40, 50];
+  const mUnit = t('stages.newton.meterUnit');
+  const kgUnit = t('stages.newton.kgUnit');
+  const nUnit = t('stages.newton.newtonUnit');
+  const vUnit = t('stages.newton.velUnit');
+  const aUnit = t('stages.newton.accelUnit');
 
   return (
     <StageShell>
       <SvgStageCanvas
         viewBox="0 0 660 340"
-        ariaLabel={`Динамическая тележка массой ${params.mass} кг, тяга ${params.appliedForce} Н, трение ${params.frictionForce} Н, ускорение ${full.acceleration} м/с²`}
-        title="Стенд второго закона Ньютона"
+        ariaLabel={t('stages.newton.ariaLabel', {
+          mass: params.mass,
+          appliedForce: params.appliedForce,
+          frictionForce: params.frictionForce,
+          acceleration: full.acceleration,
+        })}
+        title={t('stages.newton.title')}
       >
 
         {/* Calibrated Track & Friction Surface */}
@@ -51,7 +63,7 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
             <g key={m}>
               <line x1={x} y1={railY} x2={x} y2={railY + 8} stroke="#17212B" strokeWidth="1.5" />
               <text x={x} y={railY + 20} textAnchor="middle" fontSize="10" fontFamily="IBM Plex Mono" fill="#505862">
-                {m} м
+                {m} {mUnit}
               </text>
             </g>
           );
@@ -80,7 +92,7 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
             fill="#17212B"
             fontWeight="700"
           >
-            {params.mass} кг
+            {params.mass} {kgUnit}
           </text>
         </g>
 
@@ -108,7 +120,7 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
               fill="#315BE8"
               fontWeight="700"
             >
-              F_тяги = {params.appliedForce} Н
+              {t('stages.newton.fAppPrefix')} = {params.appliedForce} {nUnit}
             </text>
           </g>
         ) : null}
@@ -137,7 +149,7 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
               fill="#B55610"
               fontWeight="700"
             >
-              F_тр = {full.effectiveFriction} Н
+              {t('stages.newton.fFricPrefix')} = {full.effectiveFriction} {nUnit}
             </text>
           </g>
         ) : null}
@@ -167,7 +179,7 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
               fill="#17212B"
               fontWeight="700"
             >
-              F_рез = {full.netForce} Н · a = {full.acceleration} м/с²
+              {t('stages.newton.fNetPrefix')} = {full.netForce} {nUnit} · a = {full.acceleration} {aUnit}
             </text>
           </g>
         ) : null}
@@ -180,12 +192,12 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
           height={90}
           rowStartY={40}
           rowGap={18.5}
-          title="ДИНАМИКА ТЕЛЕЖКИ"
+          title={t('stages.newton.telemetryTitle')}
           rows={[
-            { text: `a = ${full.acceleration} м/с²`, weight: '600' },
-            { text: `s = ${live.displacement} м · v = ${live.velocity} м/с`, color: STAGE_COLORS.blue },
+            { text: `a = ${full.acceleration} ${aUnit}`, weight: '600' },
+            { text: `s = ${live.displacement} ${mUnit} · v = ${live.velocity} ${vUnit}`, color: STAGE_COLORS.blue },
             {
-              text: full.isMoving ? `Время до 50 м: ${full.timeToEnd} с` : 'Покой: F_тяги ≤ F_тр',
+              text: full.isMoving ? t('stages.newton.timeToEnd', { t: full.timeToEnd }) : t('stages.newton.restLabel'),
               fontSize: '10.5',
               color: full.isMoving ? STAGE_COLORS.secondary : STAGE_COLORS.orangeDark,
             },
@@ -198,19 +210,21 @@ export function NewtonsSecondLawStage({ params, onLiveStateChange }) {
           <>
             <button type="button" className="btn btn--primary btn--sm" disabled={!full.isMoving} onClick={handlePlayPause}>
               {running ? <PauseIcon /> : <PlayIcon />}
-              {running ? 'Пауза' : live.isFinished ? 'Повторить разгон' : elapsedTime > 0 ? 'Продолжить' : 'Запустить движение'}
+              {running
+                ? t('stages.newton.btnPause')
+                : live.isFinished
+                  ? t('stages.newton.btnRepeat')
+                  : elapsedTime > 0
+                    ? t('stages.newton.btnResume')
+                    : t('stages.newton.btnStart')}
             </button>
             <button type="button" className="btn btn--sm" onClick={handleReset}>
               <ResetIcon />
-              Сброс
+              {t('stages.newton.btnReset')}
             </button>
           </>
         }
-        note={
-          full.isMoving
-            ? 'Размер тележки масштабируется по массе m'
-            : 'Увеличьте F_тяги выше F_тр, чтобы сдвинуть тележку'
-        }
+        note={full.isMoving ? t('stages.newton.noteMoving') : t('stages.newton.noteRest')}
       />
     </StageShell>
   );

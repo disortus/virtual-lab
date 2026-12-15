@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { IDEAL_GAS_BOUNDS } from './model.js';
 import { StageShell } from '../components/StageShell.jsx';
+import { useI18n } from '../../i18n/index.js';
 
 function createParticles(count, boxLeft, boxRight, boxTop, boxBottom) {
   const particles = [];
@@ -18,9 +19,21 @@ function createParticles(count, boxLeft, boxRight, boxTop, boxBottom) {
 
 export function IdealGasStage({ state }) {
   const { temperature, tempCelsius, volume, moles, pressureKpa, pressureAtm, avgSpeedFactor } = state;
+  const { t } = useI18n();
   const canvasRef = useRef(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  const labelsRef = useRef(null);
+  labelsRef.current = {
+    manometer: t('stages.idealGas.manometer'),
+    tempUnit: t('stages.idealGas.tempUnit'),
+    literUnit: t('stages.idealGas.literUnit'),
+    molUnit: t('stages.idealGas.molUnit'),
+    kpaUnit: t('stages.idealGas.kpaUnit'),
+    atmUnit: t('stages.idealGas.atmUnit'),
+    speedRow: (factor) => t('stages.idealGas.speedRow', { factor }),
+  };
 
   const particlesRef = useRef(null);
 
@@ -60,6 +73,7 @@ export function IdealGasStage({ state }) {
       const dt = Math.min(0.04, (now - last) / 1000);
       last = now;
       const cur = stateRef.current;
+      const lbl = labelsRef.current;
 
       // Compute piston Y from volume [5..50 L]
       const volRatio = cur.volume / IDEAL_GAS_BOUNDS.volume.max;
@@ -163,7 +177,7 @@ export function IdealGasStage({ state }) {
         ctx.moveTo(cylLeft - 8, yMark);
         ctx.lineTo(cylLeft, yMark);
         ctx.stroke();
-        ctx.fillText(`${vMark}л`, cylLeft - 12, yMark + 3);
+        ctx.fillText(`${vMark}${lbl.literUnit}`, cylLeft - 12, yMark + 3);
       }
 
       // Analog Manometer Dial on right (connected via pipe)
@@ -203,10 +217,10 @@ export function IdealGasStage({ state }) {
 
       ctx.textAlign = 'center';
       ctx.font = '600 11px "IBM Plex Mono", monospace';
-      ctx.fillText('МАНОМЕТР', gaugeX, gaugeY - gaugeR - 10);
+      ctx.fillText(lbl.manometer, gaugeX, gaugeY - gaugeR - 10);
       ctx.fillStyle = '#315BE8';
       ctx.font = '700 13px "IBM Plex Mono", monospace';
-      ctx.fillText(`${cur.pressureKpa} кПа`, gaugeX, gaugeY + 34);
+      ctx.fillText(`${cur.pressureKpa} ${lbl.kpaUnit}`, gaugeX, gaugeY + 34);
 
       // State Summary Card (Bottom Right)
       ctx.fillStyle = '#FAF8F3';
@@ -217,13 +231,13 @@ export function IdealGasStage({ state }) {
       ctx.textAlign = 'left';
       ctx.fillStyle = '#17212B';
       ctx.font = '600 11px "IBM Plex Mono", monospace';
-      ctx.fillText(`T = ${cur.temperature} К (${cur.tempCelsius} °C)`, 420, 238);
-      ctx.fillText(`V = ${cur.volume} л · n = ${cur.moles} моль`, 420, 260);
+      ctx.fillText(`T = ${cur.temperature} ${lbl.tempUnit} (${cur.tempCelsius} °C)`, 420, 238);
+      ctx.fillText(`V = ${cur.volume} ${lbl.literUnit} · n = ${cur.moles} ${lbl.molUnit}`, 420, 260);
       ctx.fillStyle = '#315BE8';
-      ctx.fillText(`p = ${cur.pressureKpa} кПа (${cur.pressureAtm} атм)`, 420, 282);
+      ctx.fillText(`p = ${cur.pressureKpa} ${lbl.kpaUnit} (${cur.pressureAtm} ${lbl.atmUnit})`, 420, 282);
       ctx.fillStyle = '#505862';
       ctx.font = '10px "IBM Plex Mono", monospace';
-      ctx.fillText(`v_ср ~ ${cur.avgSpeedFactor}× от 300 К`, 420, 303);
+      ctx.fillText(lbl.speedRow(cur.avgSpeedFactor), 420, 303);
 
       rafId = requestAnimationFrame(render);
     };
@@ -239,7 +253,7 @@ export function IdealGasStage({ state }) {
         width={660}
         height={355}
         role="img"
-        aria-label={`Симуляция идеального газа: T = ${temperature} К, V = ${volume} л, n = ${moles} моль, p = ${pressureKpa} кПа`}
+        aria-label={t('stages.idealGas.ariaLabel', { temperature, volume, moles, pressureKpa })}
         style={{
           width: '100%',
           height: 'auto',
@@ -250,10 +264,10 @@ export function IdealGasStage({ state }) {
       />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.5rem' }} className="mono">
         <span style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
-          Качественная кинетическая модель: число точек ~ n, скорость ~ √T, давление p = nRT/V строго по формуле
+          {t('stages.idealGas.note')}
         </span>
         <span style={{ fontSize: '0.76rem', color: 'var(--accent-blue)', fontWeight: 600 }}>
-          {pressureAtm} атм · {tempCelsius} °C · {avgSpeedFactor}× v₀
+          {pressureAtm} {t('stages.idealGas.atmUnit')} · {tempCelsius} °C · {avgSpeedFactor}× v₀
         </span>
       </div>
     </StageShell>

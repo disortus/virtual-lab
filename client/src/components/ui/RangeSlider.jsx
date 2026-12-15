@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { clamp } from '../../simulations/utils.js';
+import { useI18n } from '../../i18n/index.js';
 
 function getStepPrecision(step) {
   const s = String(step);
@@ -22,6 +23,7 @@ export function RangeSlider({
   const numberId = useId();
   const inputRef = useRef(null);
   const [draft, setDraft] = useState(String(value));
+  const { t } = useI18n();
 
   useEffect(() => {
     setDraft(String(value));
@@ -69,7 +71,7 @@ export function RangeSlider({
 
         <div className="control-field__input-wrap">
           <label htmlFor={numberId} className="visually-hidden">
-            Точное значение: {label} ({unit || 'ед.'})
+            {t('workspace.sliderExactValue', { label, unit: unit || t('common.unitGeneric') })}
           </label>
           <input
             id={numberId}

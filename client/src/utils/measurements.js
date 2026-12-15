@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, translate } from '../i18n/core.js';
+
 export const SIGNIFICANT_PARAM_KEYS = {
   'ohms-law': ['voltage', 'resistance', 'circuitClosed'],
   'free-fall': ['height', 'gravity'],
@@ -100,14 +102,16 @@ export function tryAddMeasurement(measurements = [], experimentId, entry, { maxE
 /**
  * Formats a measurement value for tabular / summary display without leaking raw nulls.
  */
-export function formatMeasurementCell(columnKey, value) {
+export function formatMeasurementCell(columnKey, value, locale = DEFAULT_LOCALE) {
   if (columnKey === 'isTotalInternalReflection') {
     if (value === null || value === undefined) return '—';
-    return value ? 'Да' : 'Нет';
+    return value ? translate(locale, 'measurements.boolYes') : translate(locale, 'measurements.boolNo');
   }
   if (columnKey === 'circuitType') {
     if (value === null || value === undefined || value === '') return '—';
-    return value === 'parallel' ? 'Параллельная' : 'Последовательная';
+    return value === 'parallel'
+      ? translate(locale, 'measurements.circuitParallel')
+      : translate(locale, 'measurements.circuitSeries');
   }
   if (value === null || value === undefined || value === '') {
     return '—';

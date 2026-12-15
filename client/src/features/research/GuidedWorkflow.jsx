@@ -1,13 +1,14 @@
 import { useId } from 'react';
 import { formatMeasurementCell } from '../../utils/measurements.js';
+import { useI18n } from '../../i18n/index.js';
 
-const PHASES = [
-  { id: 'explore', num: '01', label: 'Изучение' },
-  { id: 'hypothesize', num: '02', label: 'Гипотеза' },
-  { id: 'experiment', num: '03', label: 'Эксперимент' },
-  { id: 'observe', num: '04', label: 'Наблюдение' },
-  { id: 'analyze', num: '05', label: 'Анализ' },
-  { id: 'conclude', num: '06', label: 'Вывод' },
+const PHASE_META = [
+  { id: 'explore', num: '01' },
+  { id: 'hypothesize', num: '02' },
+  { id: 'experiment', num: '03' },
+  { id: 'observe', num: '04' },
+  { id: 'analyze', num: '05' },
+  { id: 'conclude', num: '06' },
 ];
 
 export function GuidedWorkflow({
@@ -26,10 +27,16 @@ export function GuidedWorkflow({
 }) {
   const reasoningId = useId();
   const conclusionId = useId();
+  const { locale, t } = useI18n();
+
+  const phases = PHASE_META.map((p) => ({
+    ...p,
+    label: t(`guided.phases.${p.id}`),
+  }));
 
   const currentIdx = Math.max(
     0,
-    PHASES.findIndex((p) => p.id === research.phase)
+    phases.findIndex((p) => p.id === research.phase)
   );
   const hasHypothesis = Boolean(research.hypothesisId && research.hypothesisReasoning.trim().length >= 8);
   const hasAtLeastOneMeasurement = research.measurements.length >= 1;
@@ -43,25 +50,35 @@ export function GuidedWorkflow({
     return true;
   };
 
+  // Resolve hypothesis label dynamically in the active locale when available
+  const localizedHypothesisLabel =
+    experiment.guided.hypothesisOptions.find((opt) => opt.id === research.hypothesisId)?.label ||
+    research.hypothesisLabel;
+
   // Compute comparison deltas between Run 1 and latest Run
   const firstRun = research.measurements[0] || null;
   const lastRun = research.measurements.length > 1 ? research.measurements[research.measurements.length - 1] : null;
 
   return (
-    <section className="panel" aria-label="Пошаговое исследование Guided Research">
+    <section className="panel" aria-label={t('guided.sectionAria')}>
       <div className="panel__header">
         <div>
-          <span className="eyebrow">GUIDED RESEARCH CYCLE</span>
-          <h2 className="panel__title">Этап {PHASES[currentIdx].num}: {PHASES[currentIdx].label}</h2>
+          <span className="eyebrow">{t('guided.eyebrow')}</span>
+          <h2 className="panel__title">
+            {t('guided.stageHeading', {
+              num: phases[currentIdx].num,
+              label: phases[currentIdx].label,
+            })}
+          </h2>
         </div>
         <button type="button" className="btn btn--sm" onClick={onResetResearch}>
-          Начать цикл заново
+          {t('guided.resetCycle')}
         </button>
       </div>
 
       <div style={{ padding: '0.75rem 1rem 0' }}>
-        <div className="stepper" role="tablist" aria-label="Этапы исследования">
-          {PHASES.map((phase, idx) => {
+        <div className="stepper" role="tablist" aria-label={t('guided.tabsAria')}>
+          {phases.map((phase, idx) => {
             const isActive = phase.id === research.phase;
             const isDone = idx < currentIdx;
             const allowed = canEnterPhase(idx);
@@ -87,17 +104,17 @@ export function GuidedWorkflow({
         {research.phase === 'explore' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <p style={{ fontSize: '0.93rem' }}>
-              <strong>Явление:</strong> {experiment.guided.phenomenon}
+              <strong>{t('guided.phenomenonLabel')}</strong> {experiment.guided.phenomenon}
             </p>
             <p style={{ fontSize: '0.93rem' }}>
-              <strong>Цель исследования:</strong> {experiment.guided.objective}
+              <strong>{t('guided.objectiveLabel')}</strong> {experiment.guided.objective}
             </p>
             <div className="alert alert--info">
-              <strong>Исследовательский вопрос:</strong> {experiment.guided.researchQuestion}
+              <strong>{t('guided.questionLabel')}</strong> {experiment.guided.researchQuestion}
             </div>
             <div>
               <button type="button" className="btn btn--primary" onClick={() => onPhaseChange('hypothesize')}>
-                Перейти к гипотезе →
+                {t('guided.toHypothesis')}
               </button>
             </div>
           </div>
@@ -108,7 +125,7 @@ export function GuidedWorkflow({
             <p style={{ fontWeight: 600 }}>{experiment.guided.researchQuestion}</p>
             <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               <legend className="eyebrow" style={{ marginBottom: '0.3rem' }}>
-                1. Выбери предположение
+                {t('guided.step1Choose')}
               </legend>
               {experiment.guided.hypothesisOptions.map((opt) => (
                 <label
@@ -139,14 +156,14 @@ export function GuidedWorkflow({
 
             <div>
               <label htmlFor={reasoningId} style={{ display: 'block', fontWeight: 600, fontSize: '0.88rem', marginBottom: '0.3rem' }}>
-                2. Почему ты так считаешь? (минимум 8 символов)
+                {t('guided.step2Why')}
               </label>
               <textarea
                 id={reasoningId}
                 rows={2}
                 maxLength={1000}
                 className="lab-textarea"
-                placeholder="Кратко объясни свою физическую логику перед проверкой на стенде..."
+                placeholder={t('guided.reasoningPlaceholder')}
                 value={research.hypothesisReasoning}
                 onChange={(e) => onSelectHypothesis(undefined, undefined, e.target.value)}
               />
@@ -154,7 +171,7 @@ export function GuidedWorkflow({
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
               <button type="button" className="btn" onClick={() => onPhaseChange('explore')}>
-                ← Назад
+                {t('common.back')}
               </button>
               <button
                 type="button"
@@ -162,7 +179,7 @@ export function GuidedWorkflow({
                 disabled={!hasHypothesis}
                 onClick={() => onPhaseChange('experiment')}
               >
-                Проверить в эксперименте →
+                {t('guided.toExperiment')}
               </button>
             </div>
           </div>
@@ -171,17 +188,18 @@ export function GuidedWorkflow({
         {research.phase === 'experiment' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
             <div className="alert alert--info">
-              Меняй параметры на панели справа от стенда ниже и нажми{' '}
-              <strong>«Зафиксировать замер»</strong> минимум <strong>2 раза</strong> при разных значениях (сейчас замеров:{' '}
-              <span className="mono">{research.measurements.length}</span>).
+              {t('guided.experimentHintBefore')} <strong>{t('guided.experimentHintBtn')}</strong>{' '}
+              {t('guided.experimentHintMid')}{' '}
+              <span className="mono">{research.measurements.length}</span>
+              {t('guided.experimentHintAfter')}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'space-between' }}>
               <button type="button" className="btn btn--blue" onClick={onRecordMeasurement}>
-                Зафиксировать замер ({research.measurements.length})
+                {t('guided.recordMeasurementBtn', { count: research.measurements.length })}
               </button>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button type="button" className="btn" onClick={() => onPhaseChange('hypothesize')}>
-                  ← Гипотеза
+                  {t('guided.backToHypothesis')}
                 </button>
                 <button
                   type="button"
@@ -189,7 +207,7 @@ export function GuidedWorkflow({
                   disabled={!hasMeasurements}
                   onClick={() => onPhaseChange('observe')}
                 >
-                  К наблюдениям →
+                  {t('guided.toObserve')}
                 </button>
               </div>
             </div>
@@ -208,7 +226,7 @@ export function GuidedWorkflow({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             {firstRun && lastRun ? (
               <div className="alert alert--info">
-                <strong>Сравнение базового замера #1 и последнего замера #{research.measurements.length}:</strong>
+                <strong>{t('guided.compareHeading', { count: research.measurements.length })}</strong>
                 <div style={{ marginTop: '0.45rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1rem' }}>
                   {experiment.measurementColumns.map((col) => {
                     const v1 = firstRun.results?.[col.key] ?? firstRun.parameters?.[col.key];
@@ -219,7 +237,8 @@ export function GuidedWorkflow({
                         : '';
                     return (
                       <span key={col.key} className="mono" style={{ fontSize: '0.84rem' }}>
-                        {col.label}: {formatMeasurementCell(col.key, v1)} → {formatMeasurementCell(col.key, v2)}
+                        {col.label}: {formatMeasurementCell(col.key, v1, locale)} →{' '}
+                        {formatMeasurementCell(col.key, v2, locale)}
                         {diff}
                       </span>
                     );
@@ -229,13 +248,12 @@ export function GuidedWorkflow({
             ) : null}
 
             <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
-              Полная таблица всех {research.measurements.length} замеров и графики доступны в аналитической области
-              ниже под стендом. Проверьте, подтверждают ли числа вашу гипотезу.
+              {t('guided.observeNote', { count: research.measurements.length })}
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <button type="button" className="btn" onClick={() => onPhaseChange('experiment')}>
-                ← Добавить замеры
+                {t('guided.addMoreMeasurements')}
               </button>
               <button
                 type="button"
@@ -245,7 +263,7 @@ export function GuidedWorkflow({
                   onAnalyzeWithMentor();
                 }}
               >
-                Перейти к анализу с AI →
+                {t('guided.toAnalyze')}
               </button>
             </div>
           </div>
@@ -254,21 +272,18 @@ export function GuidedWorkflow({
         {research.phase === 'analyze' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
             <p style={{ fontSize: '0.92rem' }}>
-              <strong>Твоя гипотеза:</strong> {research.hypothesisLabel}
+              <strong>{t('guided.yourHypothesis')}</strong> {localizedHypothesisLabel}
             </p>
             <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
-              <strong>Подсказка к анализу:</strong> {experiment.guided.analysisPromptHint}
+              <strong>{t('guided.analysisHint')}</strong> {experiment.guided.analysisPromptHint}
             </p>
-            <p style={{ fontSize: '0.88rem' }}>
-              Посмотри на панель <strong>AI Lab Mentor</strong> справа: наставник задал вопрос по твоим замерам. Обсуди
-              результат в чате и переходи к формулировке вывода.
-            </p>
+            <p style={{ fontSize: '0.88rem' }}>{t('guided.analyzeInstruction')}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.5rem' }}>
               <button type="button" className="btn" onClick={onAnalyzeWithMentor}>
-                Запросить разбор у AI-наставника
+                {t('guided.requestAnalysis')}
               </button>
               <button type="button" className="btn btn--primary" onClick={() => onPhaseChange('conclude')}>
-                Сформулировать вывод →
+                {t('guided.toConclude')}
               </button>
             </div>
           </div>
@@ -278,14 +293,14 @@ export function GuidedWorkflow({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
             <div>
               <label htmlFor={conclusionId} style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '0.35rem' }}>
-                Сформулируй научный вывод своими словами (подтвердилась ли гипотеза и почему?)
+                {t('guided.conclusionPrompt')}
               </label>
               <textarea
                 id={conclusionId}
                 rows={3}
                 maxLength={1200}
                 className="lab-textarea"
-                placeholder="Например: Моя гипотеза подтвердилась — при увеличении сопротивления вдвое (с 20 до 40 Ом) сила тока упала с 0.6 А до 0.3 А..."
+                placeholder={t('guided.conclusionPlaceholder')}
                 value={research.conclusion}
                 onChange={(e) => onConclusionChange(e.target.value)}
               />
@@ -294,15 +309,14 @@ export function GuidedWorkflow({
             {!hasAtLeastOneMeasurement ? (
               <div role="alert" className="alert alert--warning" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                 <div>
-                  <strong>Для сохранения отчёта нужен хотя бы один замер.</strong> Похоже, таблица измерений пуста —
-                  добавьте минимум одно наблюдение с экспериментального стенда.
+                  <strong>{t('guided.noMeasurementsTitle')}</strong> {t('guided.noMeasurementsBody')}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <button type="button" className="btn btn--blue btn--sm" onClick={onRecordMeasurement}>
-                    Зафиксировать текущий замер
+                    {t('guided.recordCurrentBtn')}
                   </button>
                   <button type="button" className="btn btn--sm" onClick={() => onPhaseChange('experiment')}>
-                    ← К эксперименту
+                    {t('guided.backToExperiment')}
                   </button>
                 </div>
               </div>
@@ -321,7 +335,7 @@ export function GuidedWorkflow({
                 disabled={!hasConclusion}
                 onClick={onReviewConclusion}
               >
-                Проверить логику с AI-наставником
+                {t('guided.checkLogicBtn')}
               </button>
               <button
                 type="button"
@@ -329,7 +343,7 @@ export function GuidedWorkflow({
                 disabled={!hasConclusion || !hasAtLeastOneMeasurement}
                 onClick={onGenerateReport}
               >
-                Сформировать научный отчёт →
+                {t('guided.generateReportBtn')}
               </button>
             </div>
           </div>

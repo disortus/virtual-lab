@@ -1,8 +1,10 @@
 import { useChargeFlowPhase } from '../hooks/useChargeFlowPhase.js';
 import { StageShell, StageToolbar, SvgStageCanvas } from '../components/StageShell.jsx';
+import { useI18n } from '../../i18n/index.js';
 
 export function OhmsLawStage({ state, onToggleCircuit }) {
   const { voltage, resistance, circuitClosed, current, power, thermalLoad } = state;
+  const { t } = useI18n();
   const phase = useChargeFlowPhase({
     active: circuitClosed && current > 0,
     speed: Math.min(220, 26 + current * 24),
@@ -28,11 +30,20 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
   // Ammeter dial tick marks
   const dialTicks = [0, 0.25, 0.5, 0.75, 1];
 
+  const voltUnit = t('stages.ohmsLaw.voltUnit');
+  const ohmUnit = t('stages.ohmsLaw.ohmUnit');
+  const ampUnit = t('stages.ohmsLaw.ampUnit');
+
   return (
     <StageShell>
       <SvgStageCanvas
-        ariaLabel={`Электрическая схема закона Ома: напряжение ${voltage} В, сопротивление ${resistance} Ом, цепь ${circuitClosed ? 'замкнута' : 'разомкнута'}, ток ${current} А`}
-        title="Лабораторная схема закона Ома"
+        ariaLabel={t('stages.ohmsLaw.ariaLabel', {
+          voltage,
+          resistance,
+          state: circuitClosed ? t('stages.ohmsLaw.circuitClosedWord') : t('stages.ohmsLaw.circuitOpenWord'),
+          current,
+        })}
+        title={t('stages.ohmsLaw.title')}
       >
 
         {/* Circuit copper-ink bus wires */}
@@ -49,7 +60,7 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
           <rect x="-42" y="-48" width="84" height="96" rx="3" fill="#FFFFFF" stroke="#17212B" strokeWidth="2.2" />
           <rect x="-34" y="-40" width="68" height="22" rx="2" fill="#17212B" />
           <text x="0" y="-25" textAnchor="middle" fontSize="11.5" fontFamily="IBM Plex Mono" fill="#FFFFFF" fontWeight="600">
-            {voltage} В
+            {voltage} {voltUnit}
           </text>
           {/* Voltage output bar */}
           <rect x="-32" y="-10" width="64" height="8" rx="1" fill="#EAE5D9" stroke="#17212B" strokeWidth="1" />
@@ -66,7 +77,7 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
             −
           </text>
           <text x="-52" y="4" textAnchor="end" fontSize="10" fontFamily="IBM Plex Mono" fill="#505862">
-            ИСТОЧНИК
+            {t('stages.ohmsLaw.source')}
           </text>
         </g>
 
@@ -76,7 +87,7 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
           onClick={onToggleCircuit}
           role="button"
           tabIndex={0}
-          aria-label={circuitClosed ? 'Разомкнуть цепь' : 'Замкнуть цепь'}
+          aria-label={circuitClosed ? t('stages.ohmsLaw.openSwitchAria') : t('stages.ohmsLaw.closeSwitchAria')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
@@ -100,7 +111,9 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
             strokeLinecap="round"
           />
           <text x="42" y="-36" textAnchor="middle" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-            КЛЮЧ: {circuitClosed ? 'ЗАМКНУТ' : 'РАЗОМКНУТ'}
+            {t('stages.ohmsLaw.switchLabel', {
+              state: circuitClosed ? t('stages.ohmsLaw.switchClosedWord') : t('stages.ohmsLaw.switchOpenWord'),
+            })}
           </text>
         </g>
 
@@ -111,13 +124,13 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
 
           {/* Calibrated scale arc & ticks */}
           <path d="M -32 -12 A 34 34 0 0 1 32 -12" fill="none" stroke="#17212B" strokeWidth="1.8" />
-          {dialTicks.map((t) => {
-            const ang = ((-65 + t * 130) * Math.PI) / 180;
+          {dialTicks.map((tTick) => {
+            const ang = ((-65 + tTick * 130) * Math.PI) / 180;
             const x1 = Math.sin(ang) * 30;
             const y1 = -Math.cos(ang) * 30;
             const x2 = Math.sin(ang) * 36;
             const y2 = -Math.cos(ang) * 36;
-            return <line key={t} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#17212B" strokeWidth="1.4" />;
+            return <line key={tTick} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#17212B" strokeWidth="1.4" />;
           })}
           <text x="-30" y="3" fontSize="8.5" fontFamily="IBM Plex Mono" fill="#505862">
             0
@@ -126,7 +139,7 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
             {scaleMax / 2}
           </text>
           <text x="30" y="3" textAnchor="end" fontSize="8.5" fontFamily="IBM Plex Mono" fill="#505862">
-            {scaleMax}А
+            {scaleMax}{t('stages.ohmsLaw.ammeterMaxUnit')}
           </text>
 
           {/* Moving needle */}
@@ -138,10 +151,10 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
           {/* Digital LCD inset */}
           <rect x="-32" y="14" width="64" height="20" rx="2" fill="#17212B" />
           <text x="0" y="28" textAnchor="middle" fontSize="11" fontFamily="IBM Plex Mono" fill="#FFFFFF" fontWeight="600">
-            {current} А
+            {current} {ampUnit}
           </text>
           <text x="0" y="-59" textAnchor="middle" fontSize="10.5" fontFamily="IBM Plex Mono" fill="#505862" fontWeight="600">
-            АМПЕРМЕТР
+            {t('stages.ohmsLaw.ammeter')}
           </text>
         </g>
 
@@ -174,11 +187,13 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
           <rect x="50" y="-18" width="9" height="36" fill="#EF8737" />
           <rect x="124" y="-18" width="8" height="36" fill="#B8C94B" />
           <text x="86" y="4" textAnchor="middle" fontSize="12.5" fontFamily="IBM Plex Mono" fill="#17212B" fontWeight="600">
-            {resistance} Ом
+            {resistance} {ohmUnit}
           </text>
           <text x="75" y="38" textAnchor="middle" fontSize="11" fontFamily="IBM Plex Mono" fill="#505862">
-            РЕЗИСТОР R · ТЕПЛОВАЯ МОЩНОСТЬ P = {power} Вт{' '}
-            {thermalLoad === 'high' ? '(ВЫСОКИЙ НАГРЕВ)' : ''}
+            {t('stages.ohmsLaw.resistorSummary', {
+              power,
+              heat: thermalLoad === 'high' ? t('stages.ohmsLaw.highHeat') : '',
+            })}
           </text>
         </g>
 
@@ -201,9 +216,11 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
           : null}
 
         {/* Top-left Status Stamp */}
-        <rect x="14" y="14" width="212" height="26" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="1.2" />
+        <rect x="14" y="14" width="224" height="26" rx="2" fill="#FFFFFF" stroke="#17212B" strokeWidth="1.2" />
         <text x="24" y="31" fontSize="11" fontFamily="IBM Plex Mono" fill={circuitClosed ? '#315BE8' : '#B55610'} fontWeight="600">
-          {circuitClosed ? `ЦЕПЬ ЗАМКНУТА · I = ${current} А` : 'ЦЕПЬ РАЗОМКНУТА · I = 0 А'}
+          {circuitClosed
+            ? t('stages.ohmsLaw.statusClosed', { current })
+            : t('stages.ohmsLaw.statusOpen')}
         </text>
       </SvgStageCanvas>
 
@@ -214,10 +231,10 @@ export function OhmsLawStage({ state, onToggleCircuit }) {
             className={`btn btn--sm ${circuitClosed ? 'btn--ink' : 'btn--primary'}`}
             onClick={onToggleCircuit}
           >
-            {circuitClosed ? 'Разомкнуть ключ' : 'Замкнуть ключ'}
+            {circuitClosed ? t('stages.ohmsLaw.btnOpen') : t('stages.ohmsLaw.btnClose')}
           </button>
         }
-        note="Синие точки — визуальная модель направления тока (нажмите на ключ на схеме)"
+        note={t('stages.ohmsLaw.note')}
       />
     </StageShell>
   );

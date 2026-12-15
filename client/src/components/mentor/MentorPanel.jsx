@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { SparkIcon } from '../ui/Icons.jsx';
+import { useI18n } from '../../i18n/index.js';
 
 export function MentorPanel({
   experimentTitle,
@@ -18,6 +19,7 @@ export function MentorPanel({
   const [showContext, setShowContext] = useState(false);
   const inputId = useId();
   const listRef = useRef(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     if (listRef.current) {
@@ -37,22 +39,32 @@ export function MentorPanel({
 
   const badgeLabel = isLive
     ? aiProvider === 'openrouter'
-      ? 'OPENROUTER LIVE'
+      ? t('mentor.badges.openrouter')
       : aiProvider === 'gemini'
-        ? 'GEMINI LIVE'
-        : 'AI LIVE'
+        ? t('mentor.badges.gemini')
+        : t('mentor.badges.liveGeneric')
     : aiMode === 'demo-fallback'
-      ? 'DEMO FALLBACK'
+      ? t('mentor.badges.demoFallback')
       : aiMode === 'offline-demo'
-        ? 'OFFLINE DEMO'
-        : 'DEMO MODE';
+        ? t('mentor.badges.offlineDemo')
+        : t('mentor.badges.demoMode');
+
+  const statusText = isLive
+    ? aiProvider === 'openrouter'
+      ? t('mentor.statusOpenRouter')
+      : aiProvider === 'gemini'
+        ? t('mentor.statusGemini')
+        : t('mentor.statusLiveGeneric')
+    : aiMode === 'demo-fallback'
+      ? t('mentor.statusFallback')
+      : t('mentor.statusDemo');
 
   return (
-    <aside className="panel mentor-panel" aria-label="AI Lab Mentor">
+    <aside className="panel mentor-panel" aria-label={t('mentor.ariaLabel')}>
       <div className="panel__header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
           <SparkIcon />
-          <h2 className="panel__title">AI Lab Mentor</h2>
+          <h2 className="panel__title">{t('mentor.title')}</h2>
         </div>
         <span className={`badge ${isLive ? 'badge--live' : 'badge--demo'}`}>{badgeLabel}</span>
       </div>
@@ -70,24 +82,14 @@ export function MentorPanel({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-          <span>
-            {isLive
-              ? aiProvider === 'openrouter'
-                ? 'Подключена живая модель OpenRouter (метод Сократа).'
-                : aiProvider === 'gemini'
-                  ? 'Подключена живая модель Gemini (метод Сократа).'
-                  : 'Подключена живая ИИ-модель (метод Сократа).'
-              : aiMode === 'demo-fallback'
-                ? 'Живая ИИ-модель временно недоступна — активен резервный сократический режим.'
-                : 'Демонстрационный режим: подготовленные сократические сценарии (без API-ключа).'}
-          </span>
+          <span>{statusText}</span>
           <button
             type="button"
             className="btn btn--sm"
             aria-expanded={showContext}
             onClick={() => setShowContext((v) => !v)}
           >
-            {showContext ? 'Скрыть контекст' : 'Контекст'}
+            {showContext ? t('mentor.hideContext') : t('mentor.showContext')}
           </button>
         </div>
 
@@ -113,11 +115,10 @@ export function MentorPanel({
         {messages.length === 0 ? (
           <div className="mentor-msg mentor-msg--mentor">
             <div className="mentor-msg__meta">
-              <span>AI LAB MENTOR</span>
-              <span>{mode === 'guided' ? 'GUIDED' : 'FREE'}</span>
+              <span>{t('mentor.roleMentor')}</span>
+              <span>{mode === 'guided' ? t('mentor.modeGuided') : t('mentor.modeFree')}</span>
             </div>
-            Привет! Я сопровождаю твой эксперимент «{experimentTitle}». Меняй параметры на стенде или нажми{' '}
-            <strong>«Объяснить происходящее»</strong>, а я помогу разобраться в физической закономерности.
+            {t('mentor.welcome', { title: experimentTitle })}
           </div>
         ) : null}
 
@@ -133,7 +134,13 @@ export function MentorPanel({
             }`}
           >
             <div className="mentor-msg__meta">
-              <span>{msg.role === 'user' ? 'ТЫ' : msg.role === 'system' ? 'СИСТЕМА' : 'AI LAB MENTOR'}</span>
+              <span>
+                {msg.role === 'user'
+                  ? t('mentor.roleStudent')
+                  : msg.role === 'system'
+                    ? t('mentor.roleSystem')
+                    : t('mentor.roleMentor')}
+              </span>
               {msg.aiMode ? <span>{msg.aiMode.toUpperCase()}</span> : null}
             </div>
             <div>{msg.text}</div>
@@ -142,7 +149,7 @@ export function MentorPanel({
 
         {loading ? (
           <div className="mentor-msg mentor-msg--mentor" style={{ color: 'var(--ink-secondary)' }}>
-            Анализирую текущие показания приборов...
+            {t('mentor.analyzing')}
           </div>
         ) : null}
       </div>
@@ -153,7 +160,7 @@ export function MentorPanel({
             <span>{error}</span>
             {onClearError ? (
               <button type="button" className="btn btn--sm" onClick={onClearError}>
-                ОК
+                {t('common.ok')}
               </button>
             ) : null}
           </div>
@@ -176,7 +183,7 @@ export function MentorPanel({
           disabled={loading}
           onClick={() => onQuickAction('explain_current_state')}
         >
-          Объяснить происходящее
+          {t('mentor.quickExplain')}
         </button>
         <button
           type="button"
@@ -184,7 +191,7 @@ export function MentorPanel({
           disabled={loading}
           onClick={() => onQuickAction('what_next')}
         >
-          Что проверить дальше?
+          {t('mentor.quickWhatNext')}
         </button>
         <button
           type="button"
@@ -192,7 +199,7 @@ export function MentorPanel({
           disabled={loading}
           onClick={() => onQuickAction('explain_graph')}
         >
-          Почему график такой?
+          {t('mentor.quickGraph')}
         </button>
       </div>
 
@@ -207,14 +214,14 @@ export function MentorPanel({
         }}
       >
         <label htmlFor={inputId} className="visually-hidden">
-          Вопрос AI-наставнику по текущему эксперименту
+          {t('mentor.inputAria')}
         </label>
         <textarea
           id={inputId}
           rows={2}
           maxLength={1000}
           className="lab-textarea"
-          placeholder="Опиши свою гипотезу или задай вопрос по эксперименту..."
+          placeholder={t('mentor.inputPlaceholder')}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
@@ -229,7 +236,7 @@ export function MentorPanel({
             {input.length}/1000
           </span>
           <button type="submit" className="btn btn--primary btn--sm" disabled={loading || !input.trim()}>
-            Отправить наставнику
+            {t('mentor.sendBtn')}
           </button>
         </div>
       </form>
