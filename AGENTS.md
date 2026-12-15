@@ -22,8 +22,8 @@
 | --- | --- |
 | Frontend (`client/`) | React 18, React Router 6, Chart.js 4, Vite 5, JavaScript (ESM), CSS на токенах (`tokens.css`) |
 | Backend (`server/`) | Node.js `>= 20`, Express 4, OpenRouter Chat Completions (`fetch`, резервная совместимость с `@google/genai`), `cors`, `dotenv`, `express-rate-limit` |
-| Тестирование | Встроенный `node --test` (`17` клиентских + `10` серверных = `27` тестов) |
-| Хранение (текущая Beta) | `localStorage` браузера (`vsl_research_<experimentId>` и `vsl_reports_v1`) |
+| Тестирование | Встроенный `node --test` (`22` клиентских + `14` серверных = `36` тестов) |
+| Хранение (текущая Beta) | `localStorage` браузера (`vsl_locale`, `vsl_research_<experimentId>` и `vsl_reports_v1`) |
 | Деплой | Frontend → Vercel (`client/vercel.json`), Backend → Render (`render.yaml`) |
 
 **Не делать без отдельной задачи:**
@@ -39,8 +39,8 @@
 
 1. **Simulation Engine (`client/src/simulations/`)** — 8 независимых физических модулей (`ohms-law`, `free-fall`, `projectile-motion`, `refraction`, `series-parallel`, `newtons-second-law`, `ideal-gas`, `wave-interference`), объединённых в `index.js`. Каждый модуль содержит чистую математику (`model.js`), описание и пресеты (`config.js`) и визуальный SVG/Canvas-стенд (`Stage.jsx`). Общие математические хелперы (`clamp`, `round`, `sanitizeNumber`, `degToRad`, `radToDeg`) лежат в `utils.js`.
 2. **Рабочее пространство и UI-контролы (`client/src/pages/ExperimentWorkspacePage.jsx`, `client/src/components/`)** — связывает выбранный эксперимент с интерактивным стендом, цифровыми приборами (`MeterReadout.jsx`), графиками Chart.js (`ScientificChart.jsx`) и едиными контролами `RangeSlider.jsx` (синхронизированный `<input type="range">` + `<input type="number">`).
-3. **Цикл исследования, измерения и отчёты (`client/src/features/research/`, `hooks/`, `services/`, `utils/`)** — `useResearchState.js` и `GuidedWorkflow.jsx` управляют 6 фазами исследования; `measurements.js` отвечает за каноническую дедупликацию и форматирование ячеек таблиц; `reportStorage.js` и `parameterFormatter.js` сохраняют, валидируют и оформляют 6-раздельные отчёты (с поддержкой печати в PDF через `print.css`).
-4. **Backend API и AI Lab Mentor (`server/src/`)** — Express-конвейер: security headers → CORS (`CLIENT_URL`) → JSON limit (`32kb`) → rate limit (`35 req/min`) → `mentorValidator.js` → `physicsVerifier.js` → `aiMentorService.js` (OpenRouter / legacy Gemini) / `demoMentorService.js`. Системный промпт (`mentorSystemPrompt.js`) хранится только на сервере.
+3. **Цикл исследования, измерения, отчёты и локализация (`client/src/features/research/`, `hooks/`, `services/`, `utils/`, `i18n/`)** — `useResearchState.js` и `GuidedWorkflow.jsx` управляют 6 фазами исследования; `measurements.js` отвечает за каноническую дедупликацию и форматирование ячеек таблиц; `reportStorage.js` и `parameterFormatter.js` сохраняют, валидируют и оформляют 6-раздельные отчёты (с поддержкой печати в PDF через `print.css`); `i18n/` обеспечивает мгновенное переключение `ru` / `en` / `kk` через `LocaleContext.jsx` и словари `locales/`.
+4. **Backend API и AI Lab Mentor (`server/src/`)** — Express-конвейер: `localeMiddleware` (`Accept-Language` → `req.locale`, `Vary: Accept-Language`) → security headers → CORS (`CLIENT_URL`) → JSON limit (`32kb`) → rate limit (`35 req/min`) → `mentorValidator.js` → `physicsVerifier.js` → `aiMentorService.js` (OpenRouter / legacy Gemini) / `demoMentorService.js`. Системный промпт (`mentorSystemPrompt.js`) хранится только на сервере.
 5. **Дизайн-система (`client/src/styles/`)** — стиль *Scientific Editorial / Blueprint*: фон `#F3F0E8`, бумага `#FFFFFF`, текст `#17212B`. Единый UI-акцент — `#315BE8` (кнопки, навигация, фокусы, контролы); `#EF8737` — только для физических явлений и предупреждений. Адаптивность проверяется на `1440×900` и `390×844` без горизонтального скролла (`scrollWidth <= innerWidth`).
 
 ---
@@ -69,17 +69,26 @@
 
 ---
 
+### 4.5 Локализация (`ru` / `en` / `kk`)
+- Язык по умолчанию — `ru`; поддерживаемые коды `['ru', 'en', 'kk']` хранятся в `localStorage` (`vsl_locale`) без префиксов в URL и передаются на сервер в заголовке `Accept-Language`.
+- Словари `client/src/i18n/locales/en.js` и `kk.js` обязаны иметь 100% паритет ключей, непустых строк и `{{плейсхолдеров}}` с `ru.js` (проверяется тестом `client/src/i18n/i18n.test.js`).
+- `client/src/i18n/core.js` и словари обязаны оставаться чистым JS без импортов JSX/React, чтобы запускаться напрямую через `node --test`.
+- Переключение языка на странице эксперимента не должно сбрасывать текущие `params`, замеры, историю чата или анимацию Canvas (`IdealGasStage`, `WaveInterferenceStage`).
+- Инвариант научного регистра (`§4.2`) соблюдается во всех трёх языках.
+
+---
+
 ## 5. Расширение проекта и дорожная карта
 
 - **Добавление нового эксперимента (`<id>`):** пошаговый шаблон см. в [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Краткий чек-лист 8 точек:
   1. `client/src/simulations/<id>/model.js`
-  2. `client/src/simulations/<id>/config.js`
+  2. `client/src/simulations/<id>/config.js` + переводы в `client/src/i18n/locales/{ru,en,kk}.js`
   3. `client/src/simulations/<id>/Stage.jsx`
   4. `client/src/simulations/index.js`
   5. `client/src/utils/measurements.js` + `parameterFormatter.js`
   6. `client/src/pages/ExperimentWorkspacePage.jsx`
-  7. `server/src/services/physicsVerifier.js` + `demoMentorService.js`
-  8. `client/src/simulations/simulations.test.js` + `server/src/mentor.test.js`
+  7. `server/src/services/physicsVerifier.js` + `demoMentorService.js` (с поддержкой `ru`/`en`/`kk`)
+  8. `client/src/simulations/simulations.test.js`, `client/src/i18n/i18n.test.js` и `server/src/mentor.test.js`
 - **Развитие по бэклогу ([docs/BACKLOG.md](docs/BACKLOG.md)):**
   - Новые разделы (включая **Chemistry Lab**) строятся строго как детерминированные модели с серверной проверкой.
   - Появление **MongoDB + JWT** и **Модуля 6 (Learning Progress)** **обязано сохранять гостевой режим без обязательной регистрации** (`localStorage` как бесшовный вход в лабораторию).
@@ -92,7 +101,7 @@
 Обе команды должны завершаться с кодом `0`:
 ```bash
 npm run build   # Production-сборка client/dist (Vite)
-npm test        # 17 клиентских + 10 серверных тестов
+npm test        # 22 клиентских + 14 серверных тестов
 ```
 При изменениях в UI дополнительно проверяйте приложение в живом браузере на Desktop (`1440×900`) и Mobile (`390×844`) — без ошибок в консоли и горизонтальной прокрутки.
 

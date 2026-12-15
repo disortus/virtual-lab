@@ -421,14 +421,21 @@ async function callOpenRouter(promptInput, systemPrompt, config, signal, fetchFn
 
     const isReasoningParamError = err?.status === 400 && /reasoning/i.test(String(err?.message || ''));
     const shouldRetryEmpty = Boolean(err?.isEmptyResponse);
+    const isInvalidConfiguredModel =
+      (err?.status === 400 || err?.status === 404) && config.model !== DEFAULT_OPENROUTER_MODEL;
 
-    if (!isReasoningParamError && !shouldRetryEmpty) {
+    if (!isReasoningParamError && !shouldRetryEmpty && !isInvalidConfiguredModel) {
       throw err;
     }
 
-    return executeOpenRouterRequest(promptInput, systemPrompt, config, signal, fetchFn, {
+    const retryConfig =
+      isInvalidConfiguredModel && !isReasoningParamError
+        ? { ...config, model: DEFAULT_OPENROUTER_MODEL }
+        : config;
+
+    return executeOpenRouterRequest(promptInput, systemPrompt, retryConfig, signal, fetchFn, {
       maxTokens: shouldRetryEmpty && err.finishReason === 'length' ? 3072 : 2048,
-      includeReasoningConfig: !isReasoningParamError,
+      includeReasoningConfig: isInvalidConfiguredModel ? false : !isReasoningParamError,
     });
   }
 }

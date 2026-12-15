@@ -707,3 +707,59 @@ test('Validation, 404 errors, and Kazakh prompt injections return localized resp
     server.close();
   }
 });
+
+test('callOpenRouter automatically retries with openrouter/free when custom configured model returns 404', async () => {
+  const verifiedContext = verifySimulationContext(
+    'ideal-gas',
+    { temperature: 300, volume: 11.2, moles: 1 },
+    [],
+    'en'
+  );
+  const payload = {
+    locale: 'en',
+    endpointType: 'explain',
+    experimentId: 'ideal-gas',
+    mode: 'free',
+    phase: 'explore',
+    action: 'explain_current_state',
+    verifiedContext,
+    isInjectionAttempt: false,
+  };
+
+  const requestedModels = [];
+  const res = await askMentor(payload, {
+    apiKeyOverride: 'sk-or-v1-model-retry-test',
+    modelOverride: 'baidu/ernie-5.5-flash-preview:free',
+    fetchOverride: async (_url, init) => {
+      const parsed = JSON.parse(init.body);
+      requestedModels.push(parsed.model);
+      if (parsed.model === 'baidu/ernie-5.5-flash-preview:free') {
+        return {
+          ok: false,
+          status: 404,
+          json: async () => ({ error: { message: 'No endpoints found for baidu/ernie-5.5-flash-preview:free' } }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          model: parsed.model,
+          choices: [
+            {
+              message: {
+                content: 'Pressure doubled to 222.7 kPa. How does collision rate relate to volume?',
+              },
+            },
+          ],
+        }),
+      };
+    },
+    logger: { info() {}, warn() {} },
+  });
+
+  assert.deepEqual(requestedModels, ['baidu/ernie-5.5-flash-preview:free', 'openrouter/free']);
+  assert.equal(res.aiMode, 'live');
+  assert.equal(res.model, 'openrouter/free');
+  assert.ok(res.reply.includes('222.7 kPa'));
+});

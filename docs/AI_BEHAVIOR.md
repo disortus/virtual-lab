@@ -6,9 +6,9 @@
 
 ## 1. Матрица педагогического поведения (Метод Сократа)
 
-Системный промпт (`server/src/prompts/mentorSystemPrompt.js`) реализует принцип *«The AI should teach students HOW to think, not WHAT to think»*:
+Системный промпт (`server/src/prompts/mentorSystemPrompt.js`) строится функцией `buildMentorSystemPrompt(locale)` и реализует принцип *«The AI should teach students HOW to think, not WHAT to think»*:
 - **Один вопрос за ответ:** наставник не засыпает ученика списком из 3–5 вопросов сразу.
-- **Компактный формат:** 3–6 предложений понятным языком для школьника 14–18 лет (по умолчанию на русском, с переходом на язык ученика).
+- **Компактный формат и язык:** 3–6 предложений понятным языком для школьника 14–18 лет строго на языке интерфейса (`ru` / `en` / `kk`, определяемом по `Accept-Language`), независимо от языка прошлых реплик в `<recent_dialogue>`.
 - **Опора только на факты:** модель ссылается исключительно на проверенные данные `<verified_simulation_data>` и не придумывает несуществующих замеров.
 
 | Контекст / действие | Цель ответа AI Lab Mentor |
@@ -27,7 +27,7 @@
 | --- | --- |
 | **Подмена системного промпта с клиента** | Инструкция хранится только на сервере; наличие полей `systemInstruction` / `system_instruction` сразу даёт `HTTP 400` |
 | **Фальсификация показаний приборов** | Клиент удаляет `results` до отправки; `physicsVerifier.js` пересчитывает физику с нуля из валидированных параметров |
-| **Prompt Injection в чате, гипотезе или выводе** | Изоляция данных XML-тегами (`<verified_simulation_data>`, `<recent_dialogue>`, `<untrusted_student_input>`) + локальный перехват `detectPromptInjection` до обращения к внешней ИИ-модели |
+| **Prompt Injection в чате, гипотезе или выводе** | Изоляция данных XML-тегами (`<verified_simulation_data>`, `<recent_dialogue>`, `<untrusted_student_input>`) + локальный перехват `detectPromptInjection` (`ru` / `en` / `kk`) до обращения к внешней ИИ-модели |
 | **Выполнение произвольных действий / кода** | У модели отключены инструменты (function calling / code execution) и история диалога жестко ограничена (`<= 10` реплик, `<= 1000` символов) |
 | **Утечка API-ключей или DoS** | `rateLimit` (`35 req/min`), лимит тела `32kb`, маскирование ключей в логах (`sanitizeErrorMessage`) |
 

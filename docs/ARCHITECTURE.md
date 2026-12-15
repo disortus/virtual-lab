@@ -18,9 +18,9 @@
 ```text
 [UI Controls] ──► [Simulation Engine] ──► [Stage / Meters / Chart / Journal]
                          │
-                         │ (только параметры + замеры, без client results)
+                         │ (параметры + замеры + Accept-Language: ru/en/kk)
                          ▼
-[Express Gateway: CORS -> RateLimit -> Validator -> PhysicsVerifier]
+[Express Gateway: Locale -> CORS -> RateLimit -> Validator -> PhysicsVerifier]
                          │
             ┌────────────┴────────────┐
             ▼                         ▼
@@ -35,6 +35,7 @@
 | Аспект | Текущая Beta (`localStorage`) | Целевая архитектура ([BACKLOG.md](BACKLOG.md)) |
 | --- | --- | --- |
 | Идентификация | Анонимная, без входа и паролей | **Опциональная** регистрация/вход по **JWT** (гостевой режим сохраняется) |
+| Язык интерфейса (`ru`/`en`/`kk`) | Ключ `vsl_locale` в `localStorage` | Поле `locale` в профиле пользователя (`users`) + синхронизация с UI |
 | Черновики опытов | Ключ `vsl_research_<experimentId>` | Коллекция `research_sessions` в **MongoDB** + миграция из `localStorage` |
 | Научные отчёты | Ключ `vsl_reports_v1` (до 40 записей) | Коллекция `reports` в **MongoDB** с привязкой к пользователю |
 | Прогресс и аналитика | В рамках одного эксперимента | Коллекция `learning_progress` (**Модуль 6: Learning Progress**) |

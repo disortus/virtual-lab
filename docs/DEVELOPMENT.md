@@ -17,7 +17,7 @@ npm run dev:client   # Vite на http://localhost:5173
 **Полезные нюансы окружения:**
 - **Открывайте в браузере именно `http://localhost:5173`**: по умолчанию CORS на сервере (`CLIENT_URL`) разрешает `localhost:5173`, а обращение через `http://127.0.0.1:5173` без добавления в `CLIENT_URL` будет отклонено сервером.
 - **Переменные `server/.env` (или корневого `.env`):** `PORT` (`5000`), `CLIENT_URL` (`http://localhost:5173`), `OPENROUTER_API_KEY` (опционально — без ключей сразу работает Demo Mode), `OPENROUTER_MODEL` (`openrouter/free`), `OPENROUTER_TIMEOUT_MS` (`20000`), либо резервный `GEMINI_API_KEY`.
-- **Скрипты проверки:** `npm run build` (сборка `client/dist/`) и `npm test` (`17` клиентских + `10` серверных тестов).
+- **Скрипты проверки:** `npm run build` (сборка `client/dist/`) и `npm test` (`22` клиентских + `14` серверных тестов).
 
 ---
 
@@ -25,7 +25,7 @@ npm run dev:client   # Vite на http://localhost:5173
 
 ### Шаг 1. Клиентская модель, конфиг и стенд (`client/src/simulations/<id>/`)
 1. `model.js` — экспортируйте `*_BOUNDS`, чистую функцию расчёта `calculate<Name>(params)` (через `sanitizeNumber` и `round`) и генератор серии точек для Chart.js. Проверьте, что `defaultParams` и все `presets` точно попадают в `min + k * step`.
-2. `config.js` — опишите `id`, `code`, `branch`, `branchKey`, `formula` (в точном научном регистре!), `quantities`, `defaultParams`, `units`, `presets`, `guided` и `measurementColumns`.
+2. `config.js` — опишите `id`, `code`, `branch`, `branchKey`, `formula` (в точном научном регистре!), `quantities`, `defaultParams`, `units`, `presets`, `guided` и `measurementColumns`. Добавьте переводы эксперимента, стенда и приборов во все 3 словаря `client/src/i18n/locales/{ru,en,kk}.js` (паритет проверяет `client/src/i18n/i18n.test.js`).
 3. `Stage.jsx` — создайте интерактивный `<svg>` или `<canvas>` с `role="img"` и осмысленным `aria-label`.
 
 ### Шаг 2. Регистрация, метаданные и рабочее пространство
@@ -34,5 +34,5 @@ npm run dev:client   # Vite на http://localhost:5173
 6. Подключите Stage, `MeterReadout`, `RangeSlider` и `ScientificChart` в [client/src/pages/ExperimentWorkspacePage.jsx](../client/src/pages/ExperimentWorkspacePage.jsx).
 
 ### Шаг 3. Серверная верификация и тесты
-7. Добавьте идентичный расчёт в `EXPERIMENT_SPECS` ([server/src/services/physicsVerifier.js](../server/src/services/physicsVerifier.js)) и сценарий + `buildWhatNextSuggestion` в [server/src/services/demoMentorService.js](../server/src/services/demoMentorService.js).
+7. Добавьте идентичный расчёт и локализованные `title`/`objective`/`units` (`ru`/`en`/`kk`) в `EXPERIMENT_SPECS` / `LOCALIZED_META` ([server/src/services/physicsVerifier.js](../server/src/services/physicsVerifier.js)), а также сценарий + `buildWhatNextSuggestion` на трёх языках в [server/src/services/demoMentorService.js](../server/src/services/demoMentorService.js).
 8. Добавьте тесты модели/границ/регистра в `client/src/simulations/simulations.test.js` и тест серверной верификации в `server/src/mentor.test.js`, затем прогоните `npm run build && npm test`.
