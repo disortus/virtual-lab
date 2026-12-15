@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
-import { MENTOR_SYSTEM_PROMPT } from '../prompts/mentorSystemPrompt.js';
+import { buildMentorSystemPrompt } from '../prompts/mentorSystemPrompt.js';
+import { normalizeLocale } from '../middleware/locale.js';
 import { generateDemoMentorReply } from './demoMentorService.js';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 20000;
@@ -182,8 +183,42 @@ export function classifyGeminiError(error) {
   return classifyProviderError(error, 'gemini');
 }
 
+const PROMPT_LABELS = {
+  ru: {
+    student: 'Ученик',
+    mentor: 'Наставник',
+    dialogueStart: 'Диалог только начался.',
+    hypChoice: 'Выбранная гипотеза',
+    hypReasoning: 'Обоснование гипотезы учеником',
+    conclusion: 'Черновик научного вывода ученика',
+    message: 'Сообщение ученика',
+    action: 'Запрошенное действие',
+  },
+  en: {
+    student: 'Student',
+    mentor: 'Mentor',
+    dialogueStart: 'The dialogue has just started.',
+    hypChoice: 'Selected hypothesis',
+    hypReasoning: 'Student hypothesis reasoning',
+    conclusion: 'Student conclusion draft',
+    message: 'Student message',
+    action: 'Requested action',
+  },
+  kk: {
+    student: 'Оқушы',
+    mentor: 'Тәлімгер',
+    dialogueStart: 'Диалог жаңа ғана басталды.',
+    hypChoice: 'Таңдалған болжам',
+    hypReasoning: 'Оқушының болжам негіздемесі',
+    conclusion: 'Оқушының ғылыми қорытынды жобасы',
+    message: 'Оқушының хабарламасы',
+    action: 'Сұралған әрекет',
+  },
+};
+
 export function buildStructuredPrompt(payload) {
   const {
+    locale: rawLocale,
     verifiedContext,
     mode,
     phase,
@@ -196,8 +231,12 @@ export function buildStructuredPrompt(payload) {
     message,
   } = payload;
 
+  const locale = normalizeLocale(rawLocale);
+  const labels = PROMPT_LABELS[locale] || PROMPT_LABELS.ru;
+
   const contextBlock = JSON.stringify(
     {
+      locale,
       experiment: verifiedContext.experimentId,
       title: verifiedContext.title,
       objective: verifiedContext.objective,
@@ -217,14 +256,14 @@ export function buildStructuredPrompt(payload) {
 
   const historyText =
     history && history.length > 0
-      ? history.map((h) => `${h.role === 'user' ? 'Ученик' : 'Наставник'}: ${h.text}`).join('\n')
-      : 'Диалог только начался.';
+      ? history.map((h) => `${h.role === 'user' ? labels.student : labels.mentor}: ${h.text}`).join('\n')
+      : labels.dialogueStart;
 
   const studentSection = [
-    hypothesisChoice ? `Выбранная гипотеза: ${hypothesisChoice}` : '',
-    hypothesisReasoning ? `Обоснование гипотезы учеником: ${hypothesisReasoning}` : '',
-    conclusion ? `Черновик научного вывода ученика: ${conclusion}` : '',
-    message ? `Сообщение ученика: ${message}` : `Запрошенное действие: ${action}`,
+    hypothesisChoice ? `${labels.hypChoice}: ${hypothesisChoice}` : '',
+    hypothesisReasoning ? `${labels.hypReasoning}: ${hypothesisReasoning}` : '',
+    conclusion ? `${labels.conclusion}: ${conclusion}` : '',
+    message ? `${labels.message}: ${message}` : `${labels.action}: ${action}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -307,11 +346,11 @@ function logMentorEvent(logger, level, event, fields) {
   }
 }
 
-async function executeOpenRouterRequest(promptInput, config, signal, fetchFn, requestOptions = {}) {
+async function executeOpenRouterRequest(promptInput, systemPrompt, config, signal, fetchFn, requestOptions = {}) {
   const body = {
     model: config.model,
     messages: [
-      { role: 'system', content: MENTOR_SYSTEM_PROMPT },
+      { role: 'system', content: systemPrompt },
       { role: 'user', content: promptInput },
     ],
     temperature: 0.4,
@@ -371,9 +410,9 @@ async function executeOpenRouterRequest(promptInput, config, signal, fetchFn, re
   };
 }
 
-async function callOpenRouter(promptInput, config, signal, fetchFn) {
+async function callOpenRouter(promptInput, systemPrompt, config, signal, fetchFn) {
   try {
-    return await executeOpenRouterRequest(promptInput, config, signal, fetchFn, {
+    return await executeOpenRouterRequest(promptInput, systemPrompt, config, signal, fetchFn, {
       maxTokens: 2048,
       includeReasoningConfig: true,
     });
@@ -387,18 +426,18 @@ async function callOpenRouter(promptInput, config, signal, fetchFn) {
       throw err;
     }
 
-    return executeOpenRouterRequest(promptInput, config, signal, fetchFn, {
+    return executeOpenRouterRequest(promptInput, systemPrompt, config, signal, fetchFn, {
       maxTokens: shouldRetryEmpty && err.finishReason === 'length' ? 3072 : 2048,
       includeReasoningConfig: !isReasoningParamError,
     });
   }
 }
 
-async function callGemini(promptInput, config, signal, timeoutMs, client) {
+async function callGemini(promptInput, systemPrompt, config, signal, timeoutMs, client) {
   const interaction = await client.interactions.create(
     {
       model: config.model,
-      system_instruction: MENTOR_SYSTEM_PROMPT,
+      system_instruction: systemPrompt,
       input: promptInput,
       store: false,
       generation_config: {
@@ -426,6 +465,8 @@ async function callGemini(promptInput, config, signal, timeoutMs, client) {
 export async function askMentor(payload, options = {}) {
   const requestId = crypto.randomUUID().slice(0, 8);
   const logger = options.logger || console;
+  const locale = normalizeLocale(payload.locale);
+  const normalizedPayload = payload.locale === locale ? payload : { ...payload, locale };
 
   let config = resolveAiConfig();
   if (options.clientOverride !== undefined) {
@@ -451,29 +492,32 @@ export async function askMentor(payload, options = {}) {
   const isLiveConfigured = config.provider !== 'demo';
 
   // Always deflect obvious prompt-injection locally before calling external API
-  if (payload.isInjectionAttempt) {
+  if (normalizedPayload.isInjectionAttempt) {
     return {
-      reply: generateDemoMentorReply(payload),
+      reply: generateDemoMentorReply(normalizedPayload),
       aiMode: isLiveConfigured ? 'live-guard' : 'demo',
       provider: config.provider,
       model: isLiveConfigured ? config.model : 'demo-scenario-engine',
+      locale,
       requestId,
-      verifiedContext: payload.verifiedContext,
+      verifiedContext: normalizedPayload.verifiedContext,
     };
   }
 
   if (!isLiveConfigured) {
     return {
-      reply: generateDemoMentorReply(payload),
+      reply: generateDemoMentorReply(normalizedPayload),
       aiMode: 'demo',
       provider: 'demo',
       model: 'demo-scenario-engine',
+      locale,
       requestId,
-      verifiedContext: payload.verifiedContext,
+      verifiedContext: normalizedPayload.verifiedContext,
     };
   }
 
-  const { promptInput, stats } = buildStructuredPrompt(payload);
+  const systemPrompt = buildMentorSystemPrompt(locale);
+  const { promptInput, stats } = buildStructuredPrompt(normalizedPayload);
   const startedAt = Date.now();
   const controller = new AbortController();
   let timeoutId = null;
@@ -491,10 +535,10 @@ export async function askMentor(payload, options = {}) {
     let callPromise;
     if (config.provider === 'openrouter') {
       const fetchFn = options.fetchOverride || globalThis.fetch;
-      callPromise = callOpenRouter(promptInput, config, controller.signal, fetchFn);
+      callPromise = callOpenRouter(promptInput, systemPrompt, config, controller.signal, fetchFn);
     } else {
       const client = options.clientOverride !== undefined ? options.clientOverride : getGeminiClient(config.apiKey);
-      callPromise = callGemini(promptInput, config, controller.signal, timeoutMs, client);
+      callPromise = callGemini(promptInput, systemPrompt, config, controller.signal, timeoutMs, client);
     }
 
     const result = await Promise.race([callPromise, timeoutPromise]);
@@ -502,9 +546,10 @@ export async function askMentor(payload, options = {}) {
 
     logMentorEvent(logger, 'info', `mentor.${config.provider}.success`, {
       requestId,
-      experimentId: payload.experimentId,
-      endpointType: payload.endpointType,
-      action: payload.action,
+      locale,
+      experimentId: normalizedPayload.experimentId,
+      endpointType: normalizedPayload.endpointType,
+      action: normalizedPayload.action,
       provider: config.provider,
       model: result.model,
       durationMs,
@@ -516,18 +561,20 @@ export async function askMentor(payload, options = {}) {
       aiMode: 'live',
       provider: config.provider,
       model: result.model,
+      locale,
       requestId,
       durationMs,
-      verifiedContext: payload.verifiedContext,
+      verifiedContext: normalizedPayload.verifiedContext,
     };
   } catch (error) {
     const durationMs = Date.now() - startedAt;
     const classified = classifyProviderError(error, config.provider);
     logMentorEvent(logger, 'warn', `mentor.${config.provider}.fallback`, {
       requestId,
-      experimentId: payload.experimentId,
-      endpointType: payload.endpointType,
-      action: payload.action,
+      locale,
+      experimentId: normalizedPayload.experimentId,
+      endpointType: normalizedPayload.endpointType,
+      action: normalizedPayload.action,
       provider: config.provider,
       model: config.model,
       durationMs,
@@ -539,15 +586,16 @@ export async function askMentor(payload, options = {}) {
     });
 
     return {
-      reply: generateDemoMentorReply(payload),
+      reply: generateDemoMentorReply(normalizedPayload),
       aiMode: 'demo-fallback',
       provider: config.provider,
       model: 'demo-scenario-engine',
+      locale,
       requestId,
       durationMs,
       fallbackReason: classified.fallbackReason,
       errorType: classified.errorType,
-      verifiedContext: payload.verifiedContext,
+      verifiedContext: normalizedPayload.verifiedContext,
     };
   } finally {
     if (timeoutId) clearTimeout(timeoutId);

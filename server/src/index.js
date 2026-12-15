@@ -4,7 +4,39 @@ import cors from 'cors';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import mentorRoutes from './routes/mentorRoutes.js';
+import { localeMiddleware, normalizeLocale } from './middleware/locale.js';
 import { getAiHealthInfo } from './services/aiMentorService.js';
+
+const SERVER_ERROR_MESSAGES = {
+  ROUTE_NOT_FOUND: {
+    ru: 'Маршрут не найден.',
+    en: 'Route not found.',
+    kk: 'Бағыт табылмады.',
+  },
+  PAYLOAD_TOO_LARGE: {
+    ru: 'Превышен допустимый размер запроса.',
+    en: 'Request payload exceeds the allowed size limit.',
+    kk: 'Сұраныс көлемі рұқсат етілген шектен асып кетті.',
+  },
+  CORS_FORBIDDEN: {
+    ru: 'Доступ с данного домена запрещён CORS.',
+    en: 'Access from this origin is blocked by CORS.',
+    kk: 'Бұл доменнен кіруге CORS тыйым салған.',
+  },
+  INTERNAL_SERVER_ERROR: {
+    ru: 'Внутренняя ошибка сервера.',
+    en: 'Internal server error.',
+    kk: 'Сервердің ішкі қатесі.',
+  },
+};
+
+function getServerErrorPayload(errorCode, locale) {
+  const safeLocale = normalizeLocale(locale);
+  return {
+    errorCode,
+    error: SERVER_ERROR_MESSAGES[errorCode]?.[safeLocale] || SERVER_ERROR_MESSAGES[errorCode].ru,
+  };
+}
 
 export function createApp() {
   const app = express();
@@ -21,6 +53,8 @@ export function createApp() {
     next();
   });
 
+  app.use(localeMiddleware);
+
   app.use(
     cors({
       origin(origin, callback) {
@@ -35,24 +69,27 @@ export function createApp() {
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/health', (req, res) => {
-    res.json(getAiHealthInfo());
+    res.json({
+      ...getAiHealthInfo(),
+      locale: req.locale,
+    });
   });
 
   app.use('/api/mentor', mentorRoutes);
 
   app.use((req, res) => {
-    res.status(404).json({ error: 'Маршрут не найден.' });
+    res.status(404).json(getServerErrorPayload('ROUTE_NOT_FOUND', req.locale));
   });
 
   app.use((err, req, res, _next) => {
     console.error('[server error]', err.message);
     if (err.type === 'entity.too.large') {
-      return res.status(413).json({ error: 'Превышен допустимый размер запроса.' });
+      return res.status(413).json(getServerErrorPayload('PAYLOAD_TOO_LARGE', req.locale));
     }
     if (err.message && err.message.includes('CORS')) {
-      return res.status(403).json({ error: 'Доступ с данного домена запрещён CORS.' });
+      return res.status(403).json(getServerErrorPayload('CORS_FORBIDDEN', req.locale));
     }
-    return res.status(500).json({ error: 'Внутренняя ошибка сервера.' });
+    return res.status(500).json(getServerErrorPayload('INTERNAL_SERVER_ERROR', req.locale));
   });
 
   return app;

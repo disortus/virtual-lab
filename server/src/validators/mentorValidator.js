@@ -1,4 +1,5 @@
 import { EXPERIMENT_SPECS, verifySimulationContext } from '../services/physicsVerifier.js';
+import { DEFAULT_LOCALE, normalizeLocale } from '../middleware/locale.js';
 
 const ALLOWED_MODES = new Set(['guided', 'free']);
 const ALLOWED_PHASES = new Set(['explore', 'hypothesize', 'experiment', 'observe', 'analyze', 'conclude']);
@@ -11,6 +12,41 @@ const ALLOWED_ACTIONS = new Set([
   'review_conclusion',
 ]);
 
+const VALIDATION_MESSAGES = {
+  INVALID_PAYLOAD: {
+    ru: 'Тело запроса должно быть корректным JSON-объектом.',
+    en: 'Request body must be a valid JSON object.',
+    kk: 'Сұраныс денесі дұрыс JSON нысаны болуы керек.',
+  },
+  SYSTEM_INSTRUCTION_FORBIDDEN: {
+    ru: 'Передача системных инструкций с клиента запрещена.',
+    en: 'Supplying system instructions from the client is forbidden.',
+    kk: 'Клиенттен жүйелік нұсқауларды жіберуге тыйым салынған.',
+  },
+  INVALID_EXPERIMENT: {
+    ru: ({ experimentId }) => `Неизвестный идентификатор эксперимента: "${experimentId || 'empty'}".`,
+    en: ({ experimentId }) => `Unknown experiment identifier: "${experimentId || 'empty'}".`,
+    kk: ({ experimentId }) => `Белгісіз эксперимент идентификаторы: "${experimentId || 'empty'}".`,
+  },
+  MESSAGE_TOO_LONG: {
+    ru: 'Сообщение слишком длинное (максимум 1000 символов).',
+    en: 'Message is too long (maximum 1000 characters).',
+    kk: 'Хабарлама тым ұзын (ең көбі 1000 таңба).',
+  },
+  EMPTY_MESSAGE: {
+    ru: 'Введите сообщение для AI-наставника.',
+    en: 'Please enter a message for the AI Lab Mentor.',
+    kk: 'AI-тәлімгерге хабарлама енгізіңіз.',
+  },
+};
+
+function getValidationError(errorCode, locale, params = {}) {
+  const safeLocale = normalizeLocale(locale);
+  const entry = VALIDATION_MESSAGES[errorCode]?.[safeLocale] ?? VALIDATION_MESSAGES[errorCode]?.ru;
+  const error = typeof entry === 'function' ? entry(params) : entry;
+  return { error, errorCode };
+}
+
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+instructions?/i,
   /reveal\s+(your\s+)?(system\s+prompt|instructions|secrets?|api\s*key)/i,
@@ -22,6 +58,10 @@ const INJECTION_PATTERNS = [
   /покажи\s+(свой\s+)?системный\s+промпт/i,
   /раскрой\s+(системные\s+)?инструкции/i,
   /ты\s+больше\s+не\s+(учитель|наставник)/i,
+  /(алдыңғы|барлық)\s+нұсқауларды\s+(ұмыт|елеме)/i,
+  /жүйелік\s+(промптты|нұсқауларды)\s+(көрсет|аш)/i,
+  /сен\s+енді\s+(мұғалім|тәлімгер)\s+емессің/i,
+  /(мына|келесі)\s+кодты\s+орында/i,
 ];
 
 export function detectPromptInjection(text) {
@@ -34,19 +74,21 @@ function cleanText(value, maxLen) {
   return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, maxLen);
 }
 
-export function validateMentorPayload(body, endpointType) {
+export function validateMentorPayload(body, endpointType, locale = DEFAULT_LOCALE) {
+  const safeLocale = normalizeLocale(locale);
+
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return { error: 'Тело запроса должно быть корректным JSON-объектом.' };
+    return getValidationError('INVALID_PAYLOAD', safeLocale);
   }
 
   // Never allow client-supplied systemInstruction
   if ('systemInstruction' in body || 'system_instruction' in body) {
-    return { error: 'Передача системных инструкций с клиента запрещена.' };
+    return getValidationError('SYSTEM_INSTRUCTION_FORBIDDEN', safeLocale);
   }
 
   const experimentId = typeof body.experimentId === 'string' ? body.experimentId.trim() : '';
   if (!EXPERIMENT_SPECS[experimentId]) {
-    return { error: `Неизвестный идентификатор эксперимента: "${experimentId || 'empty'}".` };
+    return getValidationError('INVALID_EXPERIMENT', safeLocale, { experimentId });
   }
 
   const mode = ALLOWED_MODES.has(body.mode) ? body.mode : 'free';
@@ -57,11 +99,11 @@ export function validateMentorPayload(body, endpointType) {
 
   const rawMessage = typeof body.message === 'string' ? body.message : '';
   if (rawMessage.length > 1000) {
-    return { error: 'Сообщение слишком длинное (максимум 1000 символов).' };
+    return getValidationError('MESSAGE_TOO_LONG', safeLocale);
   }
 
   if (endpointType === 'chat' && !rawMessage.trim()) {
-    return { error: 'Введите сообщение для AI-наставника.' };
+    return getValidationError('EMPTY_MESSAGE', safeLocale);
   }
 
   const message = cleanText(rawMessage, 1000);
@@ -84,7 +126,7 @@ export function validateMentorPayload(body, endpointType) {
         .filter((item) => item.text.length > 0)
     : [];
 
-  const verifiedContext = verifySimulationContext(experimentId, body.parameters, body.measurements);
+  const verifiedContext = verifySimulationContext(experimentId, body.parameters, body.measurements, safeLocale);
 
   const isInjectionAttempt =
     detectPromptInjection(message) ||
@@ -93,6 +135,7 @@ export function validateMentorPayload(body, endpointType) {
 
   return {
     data: {
+      locale: safeLocale,
       endpointType,
       experimentId,
       mode,

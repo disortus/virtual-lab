@@ -4,9 +4,9 @@ import { askMentor } from '../services/aiMentorService.js';
 function createMentorHandler(endpointType) {
   return async function handleMentorRequest(req, res, next) {
     try {
-      const { error, data } = validateMentorPayload(req.body, endpointType);
+      const { error, errorCode, data } = validateMentorPayload(req.body, endpointType, req.locale);
       if (error) {
-        return res.status(400).json({ error });
+        return res.status(400).json({ error, errorCode });
       }
 
       const result = await askMentor(data);

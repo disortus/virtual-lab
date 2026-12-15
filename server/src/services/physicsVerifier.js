@@ -3,6 +3,8 @@
  * Never trusts client-submitted calculation results; always recomputes from sanitized parameters.
  */
 
+import { DEFAULT_LOCALE, normalizeLocale } from '../middleware/locale.js';
+
 function clamp(value, min, max) {
   if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, value));
@@ -29,12 +31,149 @@ function radToDeg(rad) {
   return (rad * 180) / Math.PI;
 }
 
+const LOCALIZED_META = {
+  'ohms-law': {
+    ru: {
+      title: 'Закон Ома для участка цепи',
+      objective: 'Исследовать зависимость силы тока I от напряжения U и сопротивления R.',
+      units: { voltage: 'В', resistance: 'Ом', current: 'А', power: 'Вт' },
+    },
+    en: {
+      title: "Ohm's Law for a Circuit Section",
+      objective: 'Investigate how electric current I depends on voltage U and resistance R.',
+      units: { voltage: 'V', resistance: 'Ω', current: 'A', power: 'W' },
+    },
+    kk: {
+      title: 'Тізбек бөлігіне арналған Ом заңы',
+      objective: 'Ток күші I-дің кернеу U мен кедергі R-ге тәуелділігін зерттеу.',
+      units: { voltage: 'В', resistance: 'Ом', current: 'А', power: 'Вт' },
+    },
+  },
+  'free-fall': {
+    ru: {
+      title: 'Свободное падение тела',
+      objective: 'Изучить равноускоренное движение тела в поле тяжести без сопротивления воздуха.',
+      units: { height: 'м', gravity: 'м/с²', totalTime: 'с', impactVelocity: 'м/с', currentHeight: 'м', velocity: 'м/с' },
+    },
+    en: {
+      title: 'Free Fall Motion',
+      objective: 'Study uniformly accelerated motion in a gravitational field without air resistance.',
+      units: { height: 'm', gravity: 'm/s²', totalTime: 's', impactVelocity: 'm/s', currentHeight: 'm', velocity: 'm/s' },
+    },
+    kk: {
+      title: 'Дененің еркін түсуі',
+      objective: 'Ауа кедергісінсіз ауырлық өрісіндегі дененің теңүдемелі қозғалысын зерттеу.',
+      units: { height: 'м', gravity: 'м/с²', totalTime: 'с', impactVelocity: 'м/с', currentHeight: 'м', velocity: 'м/с' },
+    },
+  },
+  'projectile-motion': {
+    ru: {
+      title: 'Движение тела под углом к горизонту',
+      objective: 'Исследовать траекторию, дальность полёта и максимальную высоту броска под углом.',
+      units: { velocity: 'м/с', angle: '°', gravity: 'м/с²', range: 'м', maxHeight: 'м', flightTime: 'с', vx: 'м/с', vy0: 'м/с' },
+    },
+    en: {
+      title: 'Projectile Motion',
+      objective: 'Investigate the trajectory, horizontal range, and maximum height of an angled launch.',
+      units: { velocity: 'm/s', angle: '°', gravity: 'm/s²', range: 'm', maxHeight: 'm', flightTime: 's', vx: 'm/s', vy0: 'm/s' },
+    },
+    kk: {
+      title: 'Көкжиекке бұрыш жасай лақтырылған дене қозғалысы',
+      objective: 'Бұрышпен лақтырылған дененің траекториясын, ұшу қашықтығын және ең жоғарғы биіктігін зерттеу.',
+      units: { velocity: 'м/с', angle: '°', gravity: 'м/с²', range: 'м', maxHeight: 'м', flightTime: 'с', vx: 'м/с', vy0: 'м/с' },
+    },
+  },
+  refraction: {
+    ru: {
+      title: 'Преломление света и полное внутреннее отражение',
+      objective: 'Изучить закон Снеллиуса и условия полного внутреннего отражения на границе двух сред.',
+      units: { incidentAngle: '°', reflectedAngle: '°', refractedAngle: '°', criticalAngle: '°', n1: '', n2: '' },
+    },
+    en: {
+      title: 'Refraction of Light & Total Internal Reflection',
+      objective: "Study Snell's Law and the conditions for total internal reflection at a two-media boundary.",
+      units: { incidentAngle: '°', reflectedAngle: '°', refractedAngle: '°', criticalAngle: '°', n1: '', n2: '' },
+    },
+    kk: {
+      title: 'Жарықтың сынуы және толық ішкі шағылу',
+      objective: 'Екі орта шекарасындағы Снеллиус заңын және толық ішкі шағылу шарттарын зерттеу.',
+      units: { incidentAngle: '°', reflectedAngle: '°', refractedAngle: '°', criticalAngle: '°', n1: '', n2: '' },
+    },
+  },
+  'series-parallel': {
+    ru: {
+      title: 'Последовательное и параллельное соединение',
+      objective: 'Сравнить общее сопротивление, силу тока и падение напряжения в последовательной и параллельной цепях.',
+      units: { voltage: 'В', r1: 'Ом', r2: 'Ом', rTotal: 'Ом', iTotal: 'А', i1: 'А', i2: 'А', pTotal: 'Вт' },
+    },
+    en: {
+      title: 'Series & Parallel Circuits',
+      objective: 'Compare equivalent resistance, total current, and branch distribution in series and parallel circuits.',
+      units: { voltage: 'V', r1: 'Ω', r2: 'Ω', rTotal: 'Ω', iTotal: 'A', i1: 'A', i2: 'A', pTotal: 'W' },
+    },
+    kk: {
+      title: 'Тізбектей және параллель қосу',
+      objective: 'Тізбектей және параллель сұлбалардағы жалпы кедергіні, ток күшін және кернеудің түсуін салыстыру.',
+      units: { voltage: 'В', r1: 'Ом', r2: 'Ом', rTotal: 'Ом', iTotal: 'А', i1: 'А', i2: 'А', pTotal: 'Вт' },
+    },
+  },
+  'newtons-second-law': {
+    ru: {
+      title: 'Второй закон Ньютона (F = m·a)',
+      objective: 'Изучить связь приложенной силы, трения, массы тела и его ускорения.',
+      units: { mass: 'кг', appliedForce: 'Н', frictionForce: 'Н', netForce: 'Н', acceleration: 'м/с²' },
+    },
+    en: {
+      title: "Newton's Second Law (F = m·a)",
+      objective: 'Study how applied force, friction, mass m, and acceleration a are related.',
+      units: { mass: 'kg', appliedForce: 'N', frictionForce: 'N', netForce: 'N', acceleration: 'm/s²' },
+    },
+    kk: {
+      title: 'Ньютонның екінші заңы (F = m·a)',
+      objective: 'Тарту күші, үйкеліс күші, дене массасы m және үдеу a арасындағы байланысты зерттеу.',
+      units: { mass: 'кг', appliedForce: 'Н', frictionForce: 'Н', netForce: 'Н', acceleration: 'м/с²' },
+    },
+  },
+  'ideal-gas': {
+    ru: {
+      title: 'Уравнение состояния идеального газа',
+      objective: 'Исследовать зависимость давления от объёма, абсолютной температуры и количества вещества (pV = nRT).',
+      units: { temperature: 'К', volume: 'л', moles: 'моль', pressureKpa: 'кПа', pressureAtm: 'атм' },
+    },
+    en: {
+      title: 'Ideal Gas Law',
+      objective: 'Investigate how pressure p depends on volume V, absolute temperature T, and amount of gas n (pV = nRT).',
+      units: { temperature: 'K', volume: 'L', moles: 'mol', pressureKpa: 'kPa', pressureAtm: 'atm' },
+    },
+    kk: {
+      title: 'Идеал газ күйінің теңдеуі',
+      objective: 'Қысым p-ның көлем V, абсолют температура T және зат мөлшері n-ге тәуелділігін зерттеу (pV = nRT).',
+      units: { temperature: 'К', volume: 'л', moles: 'моль', pressureKpa: 'кПа', pressureAtm: 'атм' },
+    },
+  },
+  'wave-interference': {
+    ru: {
+      title: 'Интерференция и суперпозиция волн',
+      objective: 'Исследовать сложение двух когерентных волн и условия конструктивной/деструктивной интерференции.',
+      units: { amplitude: 'см', frequency: 'Гц', wavelength: 'м', phaseShift: '°', resultantAmplitude: 'см', waveSpeed: 'м/с' },
+    },
+    en: {
+      title: 'Wave Interference & Superposition',
+      objective: 'Investigate superposition of two coherent waves and conditions for constructive or destructive interference.',
+      units: { amplitude: 'cm', frequency: 'Hz', wavelength: 'm', phaseShift: '°', resultantAmplitude: 'cm', waveSpeed: 'm/s' },
+    },
+    kk: {
+      title: 'Толқындардың интерференциясы мен суперпозициясы',
+      objective: 'Екі когерентті толқынның қосылуын және күшею/әлсіреу интерференциясы шарттарын зерттеу.',
+      units: { amplitude: 'см', frequency: 'Гц', wavelength: 'м', phaseShift: '°', resultantAmplitude: 'см', waveSpeed: 'м/с' },
+    },
+  },
+};
+
 export const EXPERIMENT_SPECS = {
   'ohms-law': {
     id: 'ohms-law',
-    title: 'Закон Ома для участка цепи',
-    objective: 'Исследовать зависимость силы тока I от напряжения U и сопротивления R.',
-    units: { voltage: 'В', resistance: 'Ом', current: 'А', power: 'Вт' },
+    ...LOCALIZED_META['ohms-law'].ru,
     compute(rawParams = {}) {
       const voltage = round(sanitizeNumber(rawParams.voltage, 12, 1, 24), 2);
       const resistance = round(sanitizeNumber(rawParams.resistance, 20, 1, 100), 2);
@@ -49,9 +188,7 @@ export const EXPERIMENT_SPECS = {
   },
   'free-fall': {
     id: 'free-fall',
-    title: 'Свободное падение тела',
-    objective: 'Изучить равноускоренное движение тела в поле тяжести без сопротивления воздуха.',
-    units: { height: 'м', gravity: 'м/с²', totalTime: 'с', impactVelocity: 'м/с', currentHeight: 'м', velocity: 'м/с' },
+    ...LOCALIZED_META['free-fall'].ru,
     compute(rawParams = {}) {
       const height = round(sanitizeNumber(rawParams.height, 80, 5, 200), 2);
       const gravity = round(sanitizeNumber(rawParams.gravity, 9.81, 1.62, 24.79), 2);
@@ -72,9 +209,7 @@ export const EXPERIMENT_SPECS = {
   },
   'projectile-motion': {
     id: 'projectile-motion',
-    title: 'Движение тела под углом к горизонту',
-    objective: 'Исследовать траекторию, дальность полёта и максимальную высоту броска под углом.',
-    units: { velocity: 'м/с', angle: '°', gravity: 'м/с²', range: 'м', maxHeight: 'м', flightTime: 'с', vx: 'м/с', vy0: 'м/с' },
+    ...LOCALIZED_META['projectile-motion'].ru,
     compute(rawParams = {}) {
       const velocity = round(sanitizeNumber(rawParams.velocity, 25, 5, 60), 2);
       const angle = round(sanitizeNumber(rawParams.angle, 45, 5, 85), 1);
@@ -99,9 +234,7 @@ export const EXPERIMENT_SPECS = {
   },
   refraction: {
     id: 'refraction',
-    title: 'Преломление света и полное внутреннее отражение',
-    objective: 'Изучить закон Снеллиуса и условия полного внутреннего отражения на границе двух сред.',
-    units: { incidentAngle: '°', reflectedAngle: '°', refractedAngle: '°', criticalAngle: '°', n1: '', n2: '' },
+    ...LOCALIZED_META.refraction.ru,
     compute(rawParams = {}) {
       const incidentAngle = round(sanitizeNumber(rawParams.incidentAngle, 35, 0, 89), 1);
       const n1 = round(sanitizeNumber(rawParams.n1, 1.0, 1.0, 2.42), 2);
@@ -124,9 +257,7 @@ export const EXPERIMENT_SPECS = {
   },
   'series-parallel': {
     id: 'series-parallel',
-    title: 'Последовательное и параллельное соединение',
-    objective: 'Сравнить общее сопротивление, силу тока и падение напряжения в последовательной и параллельной цепях.',
-    units: { voltage: 'В', r1: 'Ом', r2: 'Ом', rTotal: 'Ом', iTotal: 'А', i1: 'А', i2: 'А', pTotal: 'Вт' },
+    ...LOCALIZED_META['series-parallel'].ru,
     compute(rawParams = {}) {
       const circuitType = rawParams.circuitType === 'parallel' ? 'parallel' : 'series';
       const voltage = round(sanitizeNumber(rawParams.voltage, 12, 1, 24), 2);
@@ -146,9 +277,7 @@ export const EXPERIMENT_SPECS = {
   },
   'newtons-second-law': {
     id: 'newtons-second-law',
-    title: 'Второй закон Ньютона (F = m·a)',
-    objective: 'Изучить связь приложенной силы, трения, массы тела и его ускорения.',
-    units: { mass: 'кг', appliedForce: 'Н', frictionForce: 'Н', netForce: 'Н', acceleration: 'м/с²' },
+    ...LOCALIZED_META['newtons-second-law'].ru,
     compute(rawParams = {}) {
       const mass = round(sanitizeNumber(rawParams.mass, 10, 1, 50), 2);
       const appliedForce = round(sanitizeNumber(rawParams.appliedForce, 60, 0, 200), 2);
@@ -163,9 +292,7 @@ export const EXPERIMENT_SPECS = {
   },
   'ideal-gas': {
     id: 'ideal-gas',
-    title: 'Уравнение состояния идеального газа',
-    objective: 'Исследовать зависимость давления от объёма, абсолютной температуры и количества вещества (pV = nRT).',
-    units: { temperature: 'К', volume: 'л', moles: 'моль', pressureKpa: 'кПа', pressureAtm: 'атм' },
+    ...LOCALIZED_META['ideal-gas'].ru,
     compute(rawParams = {}) {
       const temperature = round(sanitizeNumber(rawParams.temperature, 300, 200, 800), 1);
       const volume = round(sanitizeNumber(rawParams.volume, 22.4, 5, 50), 2);
@@ -180,9 +307,7 @@ export const EXPERIMENT_SPECS = {
   },
   'wave-interference': {
     id: 'wave-interference',
-    title: 'Интерференция и суперпозиция волн',
-    objective: 'Исследовать сложение двух когерентных волн и условия конструктивной/деструктивной интерференции.',
-    units: { amplitude: 'см', frequency: 'Гц', wavelength: 'м', phaseShift: '°', resultantAmplitude: 'см', waveSpeed: 'м/с' },
+    ...LOCALIZED_META['wave-interference'].ru,
     compute(rawParams = {}) {
       const amplitude = round(sanitizeNumber(rawParams.amplitude, 1.5, 0.5, 3.0), 2);
       const frequency = round(sanitizeNumber(rawParams.frequency, 1.5, 0.5, 4.0), 2);
@@ -198,11 +323,14 @@ export const EXPERIMENT_SPECS = {
   },
 };
 
-export function verifySimulationContext(experimentId, rawParams, rawMeasurements = []) {
+export function verifySimulationContext(experimentId, rawParams, rawMeasurements = [], locale = DEFAULT_LOCALE) {
   const spec = EXPERIMENT_SPECS[experimentId];
   if (!spec) {
     return null;
   }
+
+  const safeLocale = normalizeLocale(locale);
+  const localized = LOCALIZED_META[experimentId]?.[safeLocale] || LOCALIZED_META[experimentId]?.ru || spec;
 
   const computed = spec.compute(rawParams);
   const verifiedMeasurements = Array.isArray(rawMeasurements)
@@ -214,11 +342,11 @@ export function verifySimulationContext(experimentId, rawParams, rawMeasurements
 
   return {
     experimentId: spec.id,
-    title: spec.title,
-    objective: spec.objective,
+    title: localized.title,
+    objective: localized.objective,
     parameters: computed.parameters,
     results: computed.results,
-    units: spec.units,
+    units: localized.units,
     measurements: verifiedMeasurements,
   };
 }
